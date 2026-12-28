@@ -55,13 +55,14 @@ export function ProjectBucketSelect({
     <>
       <Select
         value={selectedKey}
-        onValueChange={(value) => {
+        onValueChange={(value, { reason }) => {
+          // The select also reports a value when another device empties the selected bucket.
+          if (reason !== "item-press") return;
           if (value === NEW_BUCKET) {
             setName("");
             setNaming(true);
             return;
           }
-          if (value === null) return;
           setProjectBucket(checkouts, buckets.find((bucket) => bucket.key === value)?.name ?? null);
         }}
       >
