@@ -163,7 +163,8 @@ export function chooseProjectBucket(
   checkouts: ReadonlyArray<Pick<EnvironmentProject, "environmentId" | "id" | "bucketAssignment">>,
   name: string | null,
 ): SavedProjectBuckets {
-  if (newestProjectBucket(checkouts) === (name ?? undefined)) return {};
+  if (checkouts.every(({ bucketAssignment }) => (bucketAssignment?.name ?? null) === name))
+    return {};
   // A clock that runs behind must still beat the choice this one replaces.
   const setAtMillis = checkouts.reduce(
     (latest, { bucketAssignment }) =>

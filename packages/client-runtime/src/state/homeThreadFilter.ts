@@ -57,6 +57,8 @@ export interface ResolvedHomeThreadFilter {
   readonly onlyEnvironmentId: EnvironmentId | null;
   /** Every project on the computers shown. */
   readonly projectScopes: ReadonlyArray<HomeProjectScope>;
+  /** The same with hidden computers, whose projects are still in their buckets. */
+  readonly everyProjectScope: ReadonlyArray<HomeProjectScope>;
   readonly projectFilter: HomeProjectFilter | null;
   /** Picks that only a hidden computer has. They count again once it is shown. */
   readonly hiddenProjectKeys: ReadonlyArray<string>;
@@ -85,10 +87,9 @@ export function resolveHomeThreadFilter(
   const picks = { projectKeys: filter.projectKeys, projectGroupingMode };
   const projectScopes = scopesWithout(excludedEnvironmentIds);
   const projectFilter = resolveHomeProjectFilter(projectScopes, projects, picks);
-  const everyPick =
-    excludedEnvironmentIds.size > 0 && filter.projectKeys.length > 0
-      ? resolveHomeProjectFilter(scopesWithout(new Set()), projects, picks)
-      : projectFilter;
+  const everyProjectScope =
+    excludedEnvironmentIds.size > 0 ? scopesWithout(new Set()) : projectScopes;
+  const everyPick = resolveHomeProjectFilter(everyProjectScope, projects, picks);
   return {
     key: JSON.stringify([
       [...excludedEnvironmentIds].sort(),
@@ -98,6 +99,7 @@ export function resolveHomeThreadFilter(
     excludedEnvironmentIds,
     onlyEnvironmentId: excludedEnvironmentIds.size > 0 && shown.length === 1 ? shown[0]! : null,
     projectScopes,
+    everyProjectScope,
     projectFilter,
     hiddenProjectKeys: (everyPick?.keys ?? []).filter((key) => !projectFilter?.keys.includes(key)),
   };
@@ -162,7 +164,7 @@ export function buildHomeFilterMenus(
     ...filter,
     projectKeys: [
       ...input.resolved.hiddenProjectKeys,
-      ...toggleProjectScopeKey({ groups: scopes, keys, key }),
+      ...toggleProjectScopeKey({ groups: input.resolved.everyProjectScope, keys, key }),
     ],
   });
   const environment: HomeFilterMenu = {

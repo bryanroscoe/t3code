@@ -74,6 +74,8 @@ it("narrows by several projects, a bucket and the computers shown at once", () =
   const site = work.pick("app").pick("Desktop");
   expect(site.resolved.projectFilter).toBeNull();
   expect(site.pick("notes").pick("Desktop").listed).toEqual(["notes", "site"]);
+  // So does the hidden part of a bucket when one of its other projects is taken out.
+  expect(laptopOnly.pick("app").pick("Desktop").listed).toEqual(["site"]);
 });
 
 it("keeps the project an earlier version saved", () => {

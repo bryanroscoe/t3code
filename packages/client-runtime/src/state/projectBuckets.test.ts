@@ -25,6 +25,9 @@ it("beats the choice it replaces when this device's clock runs behind", () => {
   expect(choice!.setAt > side.setAt).toBe(true);
   // Picking the bucket it is in is no change, so it cannot beat one made elsewhere.
   expect(chooseProjectBucket(checkouts, "Side")).toEqual({});
+  // A copy cloned since has no bucket yet, so picking it again files that one too.
+  const cloned = { environmentId: EnvironmentId.make("desktop"), id: app };
+  expect(Object.keys(chooseProjectBucket([...checkouts, cloned], "Side"))).toHaveLength(2);
 });
 
 it("delivers a bucket when its computer returns, once per connection if it is dropped", () => {
