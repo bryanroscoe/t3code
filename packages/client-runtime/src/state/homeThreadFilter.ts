@@ -104,6 +104,8 @@ export interface HomeFilterChoice {
   readonly environmentId?: EnvironmentId;
   /** The filter after picking this. */
   readonly next: HomeThreadFilter;
+  /** Picking this turns no other choice on or off, so an open menu that cannot redraw stays right. */
+  readonly changesOnlyItself: boolean;
 }
 
 export interface HomeFilterMenu {
@@ -168,6 +170,7 @@ export function buildHomeFilterMenus(
         title: allEnvironments,
         selected: excludedEnvironmentIds.size === 0,
         next: { ...filter, excludedEnvironmentIds: [] },
+        changesOnlyItself: false,
       },
       ...environments.map(({ environmentId, label }) => ({
         id: `environment:${JSON.stringify(environmentId)}`,
@@ -181,6 +184,8 @@ export function buildHomeFilterMenus(
             ? filter.excludedEnvironmentIds.filter((id) => id !== environmentId)
             : [...filter.excludedEnvironmentIds, environmentId],
         },
+        changesOnlyItself:
+          excludedEnvironmentIds.size > (excludedEnvironmentIds.has(environmentId) ? 1 : 0),
       })),
     ],
   };
@@ -196,6 +201,7 @@ export function buildHomeFilterMenus(
           title: allProjects,
           selected: projectFilter === null,
           next: { ...filter, projectKeys: [] },
+          changesOnlyItself: false,
         },
         ...listProjectBuckets(scopes).map((bucket) => ({
           id: `bucket:${JSON.stringify(bucket.key)}`,
@@ -203,6 +209,7 @@ export function buildHomeFilterMenus(
           title: bucket.name,
           selected: keys.includes(bucket.key),
           next: toggled(bucket.key),
+          changesOnlyItself: false,
         })),
         ...scopes.map((scope) => ({
           id: `project:${JSON.stringify(scope.key)}`,
@@ -210,6 +217,9 @@ export function buildHomeFilterMenus(
           title: scope.title,
           selected: selectedProjects.has(scope.key),
           next: toggled(scope.key),
+          changesOnlyItself: selectedProjects.has(scope.key)
+            ? keys.includes(scope.key) && keys.length > 1
+            : keys.length > 0,
         })),
       ],
     },

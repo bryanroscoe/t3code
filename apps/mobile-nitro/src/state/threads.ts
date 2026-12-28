@@ -46,6 +46,7 @@ import { randomUUID } from "../platform/native.ts";
 import { environmentCatalog, environmentPresentations, environmentShell } from "./environments.ts";
 import { readPreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
+import { savedProjectBucketsAtom } from "./projectBuckets.ts";
 import { serverEnvironment } from "./server.ts";
 
 export const environmentThreads = createEnvironmentThreadStateAtoms(connectionAtomRuntime);
@@ -249,6 +250,7 @@ export const environmentProjects = createEnvironmentProjectAtoms({
   serverConfigValueAtom: serverEnvironment.configValueAtom,
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: threadEnvironment.snapshotAtom,
+  savedBucketsAtom: savedProjectBucketsAtom,
 });
 
 export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({

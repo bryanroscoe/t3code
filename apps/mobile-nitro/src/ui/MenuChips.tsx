@@ -105,12 +105,12 @@ export function FilterMenuChip(props: {
 /** A filter chip, like apps/mobile's list chips: its selection and a chevron, opening a native menu. */
 function MenuChip(props: { readonly group: FilterGroup }) {
   const { group } = props;
-  const selected = group.items.find((item) => item.on);
-  const label = selected?.title ?? group.items[0]?.title ?? "";
+  const [selected, another] = group.items.filter((item) => item.on);
+  const label = group.label ?? selected?.title ?? group.items[0]?.title ?? "";
   return (
     <FilterMenuChip
       label={label}
-      selectionIcon={selected?.systemImage}
+      selectionIcon={another === undefined ? selected?.systemImage : undefined}
       accessibilityTitle={`${group.items[0]?.group ?? ""}: ${label}`}
       items={group.items}
       onSelect={(id) => {
@@ -267,8 +267,11 @@ export function MenuChips(props: {
           <ButtonChip key={group.id} chip={group} />
         ) : (
           <MenuChip
+            // A new key closes an open menu, which a section with several choices keeps open.
             key={
-              group.items.find((item) => item.on && item.systemImage)?.id ??
+              (group.label === undefined
+                ? group.items.find((item) => item.on && item.systemImage)?.id
+                : undefined) ??
               group.items[0]?.group ??
               ""
             }

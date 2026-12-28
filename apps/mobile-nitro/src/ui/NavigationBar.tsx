@@ -480,12 +480,15 @@ export function useSearchField(): SearchField {
   return field;
 }
 
-/** One exclusive section of a filter menu, typed by its values. */
+/** One section of a filter menu, typed by its values. */
 export type FilterGroup = {
+  /** What a section that can have several choices on is set to; others name the one that is on. */
+  readonly label?: string;
   readonly items: ReadonlyArray<NavigationFilter>;
   readonly select: (id: string) => boolean;
 };
 
+/** An exclusive section. */
 export function filterGroup<Value extends string>(
   title: string,
   options: ReadonlyArray<{

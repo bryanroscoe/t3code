@@ -11,6 +11,8 @@ import {
 } from "@t3tools/client-runtime/pull-request-list";
 import { SavedViewIdentity } from "@t3tools/client-runtime/saved-views";
 import { readSearchQueryHistory } from "@t3tools/client-runtime/search-query-history";
+import { SavedHomeThreadFilter } from "@t3tools/client-runtime/state/home-thread-filter";
+import { SavedProjectBuckets } from "@t3tools/client-runtime/state/project-buckets";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contracts/issue";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
@@ -221,12 +223,6 @@ export const IssueSavedView = Schema.Struct({
 });
 export type IssueSavedView = typeof IssueSavedView.Type;
 
-/** The Chats list's environment and project filters, as apps/mobile saves them. */
-const ThreadListFilters = Schema.Struct({
-  environmentId: Schema.NullOr(EnvironmentId),
-  projectKey: Schema.NullOr(Schema.String),
-});
-
 const ThreadProjectRef = Schema.Struct({
   environmentId: Schema.NonEmptyString,
   projectId: Schema.NonEmptyString,
@@ -257,7 +253,9 @@ const Preferences = Schema.Struct({
   reviewDefaultSection: ReviewDefaultSection,
   composerEnterBehavior: ComposerEnterBehavior,
   projectGroupingMode: SidebarProjectGroupingMode,
-  threadListFilters: ThreadListFilters,
+  /** The Chats list's environment and project filters, as apps/mobile saves them. */
+  threadListFilters: SavedHomeThreadFilter,
+  projectBuckets: SavedProjectBuckets,
   /** Recent Chats searches, newest first, as apps/mobile saves them. */
   threadSearchHistory: Schema.Array(Schema.String),
   pullRequestListFilters: PullRequestListPreferences,
@@ -338,6 +336,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   composerEnterBehavior: "send",
   projectGroupingMode: "repository",
   threadListFilters: { environmentId: null, projectKey: null },
+  projectBuckets: {},
   threadSearchHistory: [],
   pullRequestListFilters: { environmentId: null, controls: {} },
   pullRequestMergeMethod: null,
@@ -497,9 +496,14 @@ export function decodePreferences(raw: string | undefined): Preferences {
       DEFAULT_PREFERENCES.projectGroupingMode,
     ),
     threadListFilters: fieldOr(
-      ThreadListFilters,
+      SavedHomeThreadFilter,
       record.threadListFilters,
       DEFAULT_PREFERENCES.threadListFilters,
+    ),
+    projectBuckets: fieldOr(
+      SavedProjectBuckets,
+      record.projectBuckets,
+      DEFAULT_PREFERENCES.projectBuckets,
     ),
     threadSearchHistory: readSearchQueryHistory(record.threadSearchHistory),
     pullRequestListFilters: fieldOr(

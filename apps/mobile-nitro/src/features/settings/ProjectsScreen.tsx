@@ -5,6 +5,11 @@ import {
   pickableProjectGroups,
   type ProjectGroup,
 } from "@t3tools/client-runtime/state/project-grouping";
+import {
+  projectBucketChoices,
+  projectBucketName,
+  projectBucketScopeKey,
+} from "@t3tools/client-runtime/state/project-buckets";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
 import {
   runAtomCommand,
@@ -27,6 +32,7 @@ import { m as mNow, type MessageResolver, useMessages } from "../../i18n/message
 import type { AddProjectRoutes, SettingsRoutes } from "../../routes.ts";
 import { environmentPresentations, environmentShell } from "../../state/environments.ts";
 import { moveUnsentNewChats } from "../../state/newChat.ts";
+import { setProjectBucket } from "../../state/projectBuckets.ts";
 import { projectEnvironment, projectGroupsAtom } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentSession, sessionHasScope } from "../../state/server.ts";
@@ -35,9 +41,10 @@ import { ContextMenu } from "../../ui/ContextMenu.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { SwipeActions } from "../../ui/SwipeActions.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { confirmAlert, showAlert } from "../../ui/uikit.ts";
+import { confirmAlert, prompt, showAlert } from "../../ui/uikit.ts";
 import {
   ActionRow,
+  ChoiceRow,
   ConfirmRow,
   FieldRow,
   Note,
@@ -277,6 +284,51 @@ export function ProjectScreen() {
   return <ProjectOverview key={group.key} group={group} />;
 }
 
+function ProjectBucketSection(props: {
+  readonly name: string;
+  readonly checkouts: ReadonlyArray<EnvironmentProject>;
+  readonly bucket: string | undefined;
+}) {
+  const m = useMessages();
+  const choices = projectBucketChoices(useAtomValue(projectGroupsAtom), props.bucket);
+  const selectedKey = props.bucket === undefined ? null : projectBucketScopeKey(props.bucket);
+  const createBucket = async () => {
+    const input = await prompt({
+      title: m(msg`New bucket for ${{ project: props.name }}`),
+      placeholder: m(msg("Bucket name")),
+      initialValue: "",
+      confirmText: m(msg("Create bucket")),
+    });
+    const name = projectBucketName(input ?? "", choices);
+    if (name !== null) setProjectBucket(props.checkouts, name);
+  };
+  return (
+    <GroupedSection
+      title={m(msg("Bucket"))}
+      footer={m(
+        msg(
+          "Buckets, such as Work or Side projects, are choices in the project filter on every device.",
+        ),
+      )}
+    >
+      <ChoiceRow
+        title={m(msg("No bucket"))}
+        selected={props.bucket === undefined}
+        onPress={() => setProjectBucket(props.checkouts, null)}
+      />
+      {choices.map((choice) => (
+        <ChoiceRow
+          key={choice.key}
+          title={choice.name}
+          selected={choice.key === selectedKey}
+          onPress={() => setProjectBucket(props.checkouts, choice.name)}
+        />
+      ))}
+      <ActionRow icon="plus" title={m(msg("New bucket…"))} onPress={() => void createBucket()} />
+    </GroupedSection>
+  );
+}
+
 function ProjectOverview(props: { readonly group: ProjectGroup<EnvironmentProject> }) {
   const navigation = useNavigation<Navigation>();
   const m = useMessages();
@@ -372,6 +424,9 @@ function ProjectOverview(props: { readonly group: ProjectGroup<EnvironmentProjec
           onPress={() => void update({ title: trimmed })}
         />
       </GroupedSection>
+      {members[0]!.isScratch ? null : (
+        <ProjectBucketSection name={displayName} checkouts={members} bucket={props.group.bucket} />
+      )}
       <GroupedSection
         title={m(msg("Organize"))}
         {...(canOrganize
