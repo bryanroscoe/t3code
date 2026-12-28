@@ -571,7 +571,7 @@ function ProjectBucketSection(props: {
   const nameBucket = () =>
     Dialog.prompt({
       title: gt`New bucket for ${{ project: props.name }}`,
-      message: gt`Buckets, such as Work or Side projects, are choices in the project filter on every device.`,
+      message: gt`Buckets, such as Work or Side projects, are choices in the project filter.`,
       initialValue: "",
       confirmText: gt`Create bucket`,
       onConfirm: (input) => {

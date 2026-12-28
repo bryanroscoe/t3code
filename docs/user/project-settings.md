@@ -16,6 +16,7 @@ Use the **"Applying settings for …"** selector at the top of Settings (web/des
 ## Pin and archive projects
 
 - **Pin**: Pinned projects sort first in project pickers, the command palette, the sidebar filter, and mobile (`mod+shift+p` on a highlighted row, or **Settings → Projects**).
+- **Buckets**: File projects under a name of your own, such as Work or Side projects, in **Settings → Projects**, then pick the bucket in the [thread list filter](./thread-sidebar.md#filter-the-thread-list). A project is in one bucket, whichever machine it is on. T3 Code saves the bucket on every machine that has the project, so your other devices show it too. A machine that is off gets it when it reconnects; if a project's bucket was changed in two places meanwhile, the later change wins. A machine whose T3 Code is too old to save buckets gets them after you update it; until then they show only on the device where you chose them.
 - **Archive**: Archive finished projects in **Settings → Projects** (mobile: **Settings → Projects → Organize**). Archived projects leave pickers while keeping their threads, settings, and files; unarchive anytime from Settings.
 - Pinning or archiving a project that exists on multiple machines requires all of those machines to be connected.
 

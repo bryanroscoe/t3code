@@ -1593,6 +1593,13 @@
   "f20742a5962c17a2": "Agrupados conforme Configurações → Geral.",
   "8b28515eed532490": "Arquivados",
   "4f9b59764f710907": "Este projeto não está mais em um ambiente conectado.",
+  "5e4b3dcb4f09480f": ["Nova categoria para ", ["project"]],
+  "dc302d3d73a4a5c4": "Nome da categoria",
+  "c1682ac028aef956": "Criar categoria",
+  "13a3bbe2b938e6d4": "Categoria",
+  "fab5b2588a474eab": "Categorias, como Trabalho ou Projetos pessoais, são opções no filtro de projetos.",
+  "d59a543add64daf1": "Nenhuma categoria",
+  "2c46ad6337dea7a3": "Nova categoria…",
   "8ba15fd303692673": "Salvar nome do projeto",
   "5e8486b4fd70d886": "Organizar",
   "deb41defe99b5896": "Conecte todas as máquinas com este projeto para alterar isso.",
@@ -4088,6 +4095,7 @@
       }
     ]
   ],
+  "6cecf6b05caea42f": "Nenhum ambiente",
   "12ebc88b678d7a97": "Ainda não é possível navegar pelas issues deste host.",
   "bee6095ec0820dd2": "Não conectado. Adicione sua chave de API pessoal para listar as issues.",
   "6c9e9697e0097edd": "Não conectado. Adicione seu token de API para listar as issues.",

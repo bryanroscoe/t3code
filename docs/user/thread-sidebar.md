@@ -4,9 +4,10 @@ Use a separate thread for each task. Choose **New worktree** when a task needs i
 
 ## Filter the thread list
 
-On web and desktop, open **Projects** beside Search. If you have multiple environments, expand **All environments** and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show everything again.
+- **Web and desktop**: Open **Projects** beside Search and pick a project or a [bucket](./project-settings.md). `Shift`-click to pick several; the menu stays open. If you have multiple environments, expand **All environments** and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show everything again.
+- **Mobile**: Open the **Project** and **Environment** filters above the thread list, or in its filter menu. Tap projects and buckets to add or remove them, and tap an environment to hide or show it. **All projects** and **All environments** show everything again.
 
-The app remembers your choices on this device. New environments appear by default. If you hide the last environment that contains your selected project, the filter switches to **All projects**. If you uncheck every environment, the app remembers the project and restores it when you select an environment that contains it.
+The app remembers your choices on this device. New environments appear by default. If you hide the last environment that contains your selected projects, the filter switches to **All projects**. If you uncheck every environment, the app remembers the projects and restores them when you select an environment that contains them.
 
 ## Start a thread
 

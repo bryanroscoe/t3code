@@ -1621,6 +1621,13 @@
   "f20742a5962c17a2": "Gruppiert gemäß Einstellungen → Allgemein.",
   "8b28515eed532490": "Archiviert",
   "4f9b59764f710907": "Dieses Projekt befindet sich nicht mehr in einer verbundenen Umgebung.",
+  "5e4b3dcb4f09480f": ["Neue Kategorie für ", ["project"]],
+  "dc302d3d73a4a5c4": "Name der Kategorie",
+  "c1682ac028aef956": "Kategorie erstellen",
+  "13a3bbe2b938e6d4": "Kategorie",
+  "fab5b2588a474eab": "Kategorien wie „Arbeit“ oder „Nebenprojekte“ stehen im Projektfilter zur Auswahl.",
+  "d59a543add64daf1": "Keine Kategorie",
+  "2c46ad6337dea7a3": "Neue Kategorie…",
   "8ba15fd303692673": "Projektnamen speichern",
   "5e8486b4fd70d886": "Organisieren",
   "deb41defe99b5896": "Verbinde jeden Rechner mit diesem Projekt, um das zu ändern.",
@@ -4121,6 +4128,7 @@
       }
     ]
   ],
+  "6cecf6b05caea42f": "Keine Umgebungen",
   "12ebc88b678d7a97": "Issues dieses Hosts können noch nicht angezeigt werden.",
   "bee6095ec0820dd2": "Nicht verbunden. Füge deinen persönlichen API-Schlüssel hinzu, um die Issues aufzulisten.",
   "6c9e9697e0097edd": "Nicht verbunden. Füge dein API-Token hinzu, um die Issues aufzulisten.",

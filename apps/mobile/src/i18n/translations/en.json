@@ -1593,6 +1593,13 @@
   "f20742a5962c17a2": "Grouped as Settings → General says.",
   "8b28515eed532490": "Archived",
   "4f9b59764f710907": "This project is no longer on a connected environment.",
+  "5e4b3dcb4f09480f": ["New bucket for ", ["project"]],
+  "dc302d3d73a4a5c4": "Bucket name",
+  "c1682ac028aef956": "Create bucket",
+  "13a3bbe2b938e6d4": "Bucket",
+  "fab5b2588a474eab": "Buckets, such as Work or Side projects, are choices in the project filter.",
+  "d59a543add64daf1": "No bucket",
+  "2c46ad6337dea7a3": "New bucket…",
   "8ba15fd303692673": "Save project name",
   "5e8486b4fd70d886": "Organize",
   "deb41defe99b5896": "Connect every machine with this project to change this.",
@@ -4055,6 +4062,7 @@
       }
     ]
   ],
+  "6cecf6b05caea42f": "No environments",
   "12ebc88b678d7a97": "Issues cannot be browsed for this host yet.",
   "bee6095ec0820dd2": "Not connected. Add your personal API key to list its issues.",
   "6c9e9697e0097edd": "Not connected. Add your API token to list its issues.",

@@ -1593,6 +1593,13 @@
   "f20742a5962c17a2": "Pogrupowane zgodnie z Ustawienia → Ogólne.",
   "8b28515eed532490": "Zarchiwizowane",
   "4f9b59764f710907": "Ten projekt nie znajduje się już w połączonym środowisku.",
+  "5e4b3dcb4f09480f": ["Nowa kategoria dla projektu ", ["project"]],
+  "dc302d3d73a4a5c4": "Nazwa kategorii",
+  "c1682ac028aef956": "Utwórz kategorię",
+  "13a3bbe2b938e6d4": "Kategoria",
+  "fab5b2588a474eab": "Kategorie, takie jak Praca lub Projekty poboczne, można wybrać w filtrze projektów.",
+  "d59a543add64daf1": "Brak kategorii",
+  "2c46ad6337dea7a3": "Nowa kategoria…",
   "8ba15fd303692673": "Zapisz nazwę projektu",
   "5e8486b4fd70d886": "Organizuj",
   "deb41defe99b5896": "Połącz każdą maszynę z tym projektem, aby to zmienić.",
@@ -4367,6 +4374,7 @@
       }
     ]
   ],
+  "6cecf6b05caea42f": "Brak środowisk",
   "12ebc88b678d7a97": "Zgłoszeń nie można jeszcze przeglądać dla tego hosta.",
   "bee6095ec0820dd2": "Nie połączono. Dodaj swój osobisty klucz API, aby wyświetlić jego zgłoszenia.",
   "6c9e9697e0097edd": "Nie połączono. Dodaj swój token API, aby wyświetlić jego zgłoszenia.",

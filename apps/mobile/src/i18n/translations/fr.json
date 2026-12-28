@@ -1593,6 +1593,13 @@
   "f20742a5962c17a2": "Regroupés selon Paramètres → Général.",
   "8b28515eed532490": "Archivés",
   "4f9b59764f710907": "Ce projet n’est plus dans un environnement connecté.",
+  "5e4b3dcb4f09480f": ["Nouvelle catégorie pour ", ["project"]],
+  "dc302d3d73a4a5c4": "Nom de la catégorie",
+  "c1682ac028aef956": "Créer la catégorie",
+  "13a3bbe2b938e6d4": "Catégorie",
+  "fab5b2588a474eab": "Les catégories, comme Travail ou Projets perso, sont proposées dans le filtre de projets.",
+  "d59a543add64daf1": "Aucune catégorie",
+  "2c46ad6337dea7a3": "Nouvelle catégorie…",
   "8ba15fd303692673": "Enregistrer le nom du projet",
   "5e8486b4fd70d886": "Organiser",
   "deb41defe99b5896": "Connectez chaque machine qui a ce projet pour modifier ce paramètre.",
@@ -4077,6 +4084,7 @@
       }
     ]
   ],
+  "6cecf6b05caea42f": "Aucun environnement",
   "12ebc88b678d7a97": "Les tickets de cet hôte ne peuvent pas encore être consultés.",
   "bee6095ec0820dd2": "Non connecté. Ajoutez votre clé d’API personnelle pour lister ses tickets.",
   "6c9e9697e0097edd": "Non connecté. Ajoutez votre jeton d’API pour lister ses tickets.",

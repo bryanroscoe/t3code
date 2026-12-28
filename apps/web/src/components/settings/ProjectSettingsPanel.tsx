@@ -574,7 +574,7 @@ function ProjectDetail({
           {group.isScratch ? null : (
             <SettingsRow
               title={gt`Bucket`}
-              description={gt`Buckets, such as Work or Side projects, are choices in the project filter on every device.`}
+              description={gt`Buckets, such as Work or Side projects, are choices in the project filter.`}
               control={<ProjectBucketSelect group={group} />}
             />
           )}

@@ -1593,6 +1593,13 @@
   "f20742a5962c17a2": "Grupperade enligt Inställningar → Allmänt.",
   "8b28515eed532490": "Arkiverade",
   "4f9b59764f710907": "Projektet finns inte längre i en ansluten miljö.",
+  "5e4b3dcb4f09480f": ["Ny kategori för ", ["project"]],
+  "dc302d3d73a4a5c4": "Kategorinamn",
+  "c1682ac028aef956": "Skapa kategori",
+  "13a3bbe2b938e6d4": "Kategori",
+  "fab5b2588a474eab": "Kategorier, som Arbete eller Sidoprojekt, kan väljas i projektfiltret.",
+  "d59a543add64daf1": "Ingen kategori",
+  "2c46ad6337dea7a3": "Ny kategori…",
   "8ba15fd303692673": "Spara projektnamn",
   "5e8486b4fd70d886": "Organisera",
   "deb41defe99b5896": "Anslut alla datorer med det här projektet för att ändra detta.",
@@ -4087,6 +4094,7 @@
       }
     ]
   ],
+  "6cecf6b05caea42f": "Inga miljöer",
   "12ebc88b678d7a97": "Det går inte att bläddra bland ärenden för den här värden än.",
   "bee6095ec0820dd2": "Inte ansluten. Lägg till din personliga API-nyckel för att lista dess ärenden.",
   "6c9e9697e0097edd": "Inte ansluten. Lägg till din API-token för att lista dess ärenden.",

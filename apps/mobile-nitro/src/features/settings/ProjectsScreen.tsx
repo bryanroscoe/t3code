@@ -305,11 +305,7 @@ function ProjectBucketSection(props: {
   return (
     <GroupedSection
       title={m(msg("Bucket"))}
-      footer={m(
-        msg(
-          "Buckets, such as Work or Side projects, are choices in the project filter on every device.",
-        ),
-      )}
+      footer={m(msg("Buckets, such as Work or Side projects, are choices in the project filter."))}
     >
       <ChoiceRow
         title={m(msg("No bucket"))}
