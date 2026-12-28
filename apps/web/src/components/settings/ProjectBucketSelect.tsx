@@ -28,7 +28,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import { useSettingsScope } from "./SettingsScopeContext";
 
 const NO_BUCKET = "none";
 const NEW_BUCKET = "new";
@@ -36,13 +35,14 @@ const NEW_BUCKET = "new";
 /** Files a whole project under a bucket, whichever checkout the page shows. */
 export function ProjectBucketSelect({
   group,
+  groups,
   size = "sm",
 }: {
   readonly group: Pick<SidebarProjectSnapshot, "projectKey" | "displayName" | "bucket">;
+  readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
   readonly size?: "sm" | "xs";
 }) {
   const gt = useGT();
-  const { groups } = useSettingsScope();
   const checkouts =
     groups.find((candidate) => candidate.projectKey === group.projectKey)?.memberProjects ?? [];
   const [naming, setNaming] = useState(false);

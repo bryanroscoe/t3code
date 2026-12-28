@@ -107,7 +107,7 @@ function ProjectList() {
       inline
       target="project"
       renderProjectControl={(group) =>
-        group.isScratch ? null : <ProjectBucketSelect group={group} size="xs" />
+        group.isScratch ? null : <ProjectBucketSelect group={group} groups={groups} size="xs" />
       }
       renderProjectAction={(group) => {
         const members = group.memberProjects.filter(

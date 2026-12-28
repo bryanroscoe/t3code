@@ -242,6 +242,7 @@ export function ProjectSettingsPanel({
     <ProjectDetail
       key={`${selected.projectKey}:${environmentId ?? "all"}:${checkoutKey ?? "all"}`}
       group={scopedGroup}
+      groups={groups}
       allMembers={selected.memberProjects}
       hasOtherMembers={members.length < selected.memberProjects.length}
     />
@@ -250,10 +251,12 @@ export function ProjectSettingsPanel({
 
 function ProjectDetail({
   group,
+  groups,
   allMembers,
   hasOtherMembers,
 }: {
   group: SidebarProjectSnapshot;
+  groups: ReadonlyArray<SidebarProjectSnapshot>;
   /** Pin and archive belong to the whole project, even when one machine is picked. */
   allMembers: ReadonlyArray<SidebarProjectGroupMember>;
   hasOtherMembers: boolean;
@@ -575,7 +578,7 @@ function ProjectDetail({
             <SettingsRow
               title={gt`Bucket`}
               description={gt`Buckets, such as Work or Side projects, are choices in the project filter.`}
-              control={<ProjectBucketSelect group={group} />}
+              control={<ProjectBucketSelect group={group} groups={groups} />}
             />
           )}
           {canOrganize ? (
