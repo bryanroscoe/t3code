@@ -1,7 +1,7 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import {
+  chooseProjectBucket,
   SavedProjectBuckets,
-  saveProjectBucket,
   startProjectBucketSync,
 } from "@t3tools/client-runtime/state/project-buckets";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -33,9 +33,10 @@ export function setProjectBucket(
   checkouts: ReadonlyArray<EnvironmentProject>,
   name: string | null,
 ): void {
+  const choice = chooseProjectBucket(checkouts, name);
   writeLocalStorageValue(
     STORAGE_KEY,
-    (saved) => saveProjectBucket(saved, checkouts, name),
+    (saved) => ({ ...saved, ...choice }),
     NONE_SAVED,
     SavedProjectBuckets,
     { keepRejected: true },

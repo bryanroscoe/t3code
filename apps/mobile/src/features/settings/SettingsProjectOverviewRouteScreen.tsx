@@ -6,6 +6,11 @@ import { Button } from "../../components/ui/Button";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import {
+  projectBucketChoices,
+  projectBucketName,
+  projectBucketScopeKey,
+} from "@t3tools/client-runtime/state/project-buckets";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,
@@ -24,6 +29,7 @@ import { useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { setProjectBucket } from "../../state/projectBuckets";
 import { projectEnvironment } from "../../state/projects";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentShell } from "../../state/shell";
@@ -44,6 +50,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { SettingsSelectRow } from "./components/SettingsSelectRow";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { ProjectRepositoriesSection } from "./ProjectRepositoriesSection";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
@@ -118,6 +125,7 @@ export function SettingsProjectOverviewRouteScreen() {
             key={`${selectedProjectKey}:${members.map((member) => member.id).join(",")}`}
             members={members}
             group={group}
+            groups={projectGroups}
             connectedTargets={availableTargets}
             environments={selectedTargets}
             hasOtherMembers={members.length < (group?.members.length ?? 0)}
@@ -138,6 +146,7 @@ function ProjectOverviewContent(props: {
   readonly members: readonly EnvironmentProject[];
   /** Pin and archive belong to the whole project, even when the filter picks one machine. */
   readonly group: ProjectGroup;
+  readonly groups: readonly ProjectGroup[];
   readonly connectedTargets: readonly SettingsTarget[];
   readonly environments: readonly SettingsTarget[];
   readonly hasOtherMembers: boolean;
@@ -404,6 +413,15 @@ function ProjectOverviewContent(props: {
         </View>
       </SettingsSection>
 
+      {representative.isScratch ? null : (
+        <ProjectBucketSection
+          name={displayName}
+          checkouts={allMembers}
+          bucket={props.group.bucket}
+          groups={props.groups}
+        />
+      )}
+
       {canOrganize ? (
         <SettingsSection title={gt`Organize`}>
           <SettingsSwitchRow
@@ -537,5 +555,54 @@ function RemoveCheckoutAction(props: {
         <T>Remove checkout</T>
       </Text>
     </Pressable>
+  );
+}
+
+/** Files the whole project, whichever checkouts the page shows. */
+function ProjectBucketSection(props: {
+  readonly name: string;
+  readonly checkouts: readonly EnvironmentProject[];
+  readonly bucket: string | undefined;
+  readonly groups: readonly ProjectGroup[];
+}) {
+  const gt = useGT();
+  const choices = projectBucketChoices(props.groups, props.bucket);
+  const selectedKey = props.bucket === undefined ? null : projectBucketScopeKey(props.bucket);
+  const nameBucket = () =>
+    Dialog.prompt({
+      title: gt`New bucket for ${{ project: props.name }}`,
+      message: gt`Buckets, such as Work or Side projects, are choices in the project filter on every device.`,
+      initialValue: "",
+      confirmText: gt`Create bucket`,
+      onConfirm: (input) => {
+        const name = projectBucketName(input, choices);
+        if (name !== null) setProjectBucket(props.checkouts, name);
+      },
+    });
+  return (
+    <SettingsSection title={gt`Bucket`}>
+      <SettingsSelectRow
+        label={gt`Bucket`}
+        value={props.bucket ?? gt`No bucket`}
+        actions={[
+          {
+            id: "none",
+            title: gt`No bucket`,
+            state: props.bucket === undefined ? "on" : "off",
+          },
+          ...choices.map((choice) => ({
+            id: `bucket:${choice.name}`,
+            title: choice.name,
+            state: choice.key === selectedKey ? ("on" as const) : ("off" as const),
+          })),
+          { id: "new", title: gt`New bucket…`, image: "plus" },
+        ]}
+        onSelect={(id) => {
+          if (id === "new") nameBucket();
+          else if (id === "none") setProjectBucket(props.checkouts, null);
+          else setProjectBucket(props.checkouts, id.slice("bucket:".length));
+        }}
+      />
+    </SettingsSection>
   );
 }

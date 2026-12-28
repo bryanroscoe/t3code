@@ -1,5 +1,5 @@
 import {
-  listProjectBuckets,
+  projectBucketChoices,
   projectBucketName,
   projectBucketScopeKey,
 } from "@t3tools/client-runtime/state/project-buckets";
@@ -48,15 +48,9 @@ export function ProjectBucketSelect({
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
 
-  const inUse = listProjectBuckets(groups);
+  const buckets = projectBucketChoices(groups, group.bucket);
   const selectedKey = group.bucket === undefined ? NO_BUCKET : projectBucketScopeKey(group.bucket);
-  // An archived project can be the last one in its bucket.
-  const buckets =
-    group.bucket === undefined || inUse.some((bucket) => bucket.key === selectedKey)
-      ? inUse
-      : [...inUse, { key: selectedKey, name: group.bucket }];
-
-  const newName = projectBucketName(name);
+  const newName = projectBucketName(name, buckets);
   return (
     <>
       <Select
@@ -103,11 +97,7 @@ export function ProjectBucketSelect({
               event.preventDefault();
               if (newName === null) return;
               setNaming(false);
-              const key = projectBucketScopeKey(newName);
-              setProjectBucket(
-                checkouts,
-                buckets.find((bucket) => bucket.key === key)?.name ?? newName,
-              );
+              setProjectBucket(checkouts, newName);
             }}
           >
             <DialogHeader>

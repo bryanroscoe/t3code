@@ -28,11 +28,6 @@ export function isProjectBucketScopeKey(key: string): boolean {
   return key.startsWith(BUCKET_SCOPE_PREFIX);
 }
 
-/** The name a bucket is saved under, or null when `input` holds none. */
-export function projectBucketName(input: string): string | null {
-  return input.trim().slice(0, PROJECT_BUCKET_NAME_MAX_LENGTH).trim() || null;
-}
-
 /** The later of two choices, so one made while a computer was off is kept. */
 export function newerProjectBucket(
   left: ProjectBucketAssignment | undefined,
@@ -80,6 +75,28 @@ export function listProjectBuckets(
   return [...nameByKey]
     .map(([key, name]) => ({ key, name }))
     .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+/** The buckets a project can move to: those in use, and its own if only archived projects are in it. */
+export function projectBucketChoices(
+  groups: ReadonlyArray<Pick<ProjectScopeGroup, "bucket" | "archived">>,
+  bucket: string | undefined,
+): ProjectBucket[] {
+  const inUse = listProjectBuckets(groups);
+  if (bucket === undefined) return inUse;
+  const key = projectBucketScopeKey(bucket);
+  return inUse.some((choice) => choice.key === key) ? inUse : [...inUse, { key, name: bucket }];
+}
+
+/** The bucket a typed name means: an existing one whatever its case, or a new one. Null when blank. */
+export function projectBucketName(
+  input: string,
+  choices: ReadonlyArray<ProjectBucket>,
+): string | null {
+  const name = input.trim().slice(0, PROJECT_BUCKET_NAME_MAX_LENGTH).trim();
+  if (name === "") return null;
+  const key = projectBucketScopeKey(name);
+  return choices.find((choice) => choice.key === key)?.name ?? name;
 }
 
 export function isProjectGroupInScope(
@@ -149,9 +166,8 @@ export function toggleProjectScopeKey(input: {
 export const SavedProjectBuckets = Schema.Record(Schema.String, ProjectBucketAssignment);
 export type SavedProjectBuckets = typeof SavedProjectBuckets.Type;
 
-/** Files every checkout of a project under `name`, or under no bucket. */
-export function saveProjectBucket(
-  saved: SavedProjectBuckets,
+/** The choice that files every checkout of a project under `name`, or under no bucket. */
+export function chooseProjectBucket(
   checkouts: ReadonlyArray<Pick<EnvironmentProject, "environmentId" | "id" | "bucketAssignment">>,
   name: string | null,
 ): SavedProjectBuckets {
@@ -162,15 +178,12 @@ export function saveProjectBucket(
     DateTime.toEpochMillis(DateTime.nowUnsafe()),
   );
   const assignment = { name, setAt: DateTime.formatIso(DateTime.makeUnsafe(setAtMillis)) };
-  return {
-    ...saved,
-    ...Object.fromEntries(
-      checkouts.map(({ environmentId, id }) => [
-        projectKey({ environmentId, projectId: id }),
-        assignment,
-      ]),
-    ),
-  };
+  return Object.fromEntries(
+    checkouts.map(({ environmentId, id }) => [
+      projectKey({ environmentId, projectId: id }),
+      assignment,
+    ]),
+  );
 }
 
 /** What a computer has not been told yet: the choices saved here that are newer than its own. */
