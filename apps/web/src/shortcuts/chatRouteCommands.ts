@@ -32,7 +32,7 @@ import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "..
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
   buildSidebarProjectSnapshots,
-  resolveSidebarProjectScopeKeys,
+  resolveSidebarProjectScope,
 } from "../sidebarProjectGrouping";
 import { readProjects, readThreadShell } from "../state/entities";
 import { defaultProjectFallbackReadyAtom } from "../state/projects";
@@ -164,7 +164,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         const excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
         const groups = readProjectGroups(excludedEnvironmentIds);
         const settings = getClientSettings();
-        const scopeKeys = resolveSidebarProjectScopeKeys({
+        const scope = resolveSidebarProjectScope({
           groups,
           keys: sidebarProjectScopeKeys,
           settings: selectProjectGroupingSettings(settings),
@@ -179,7 +179,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
               ? visibleGroups
               : settings.boringSidebarEnabled
                 ? []
-                : visibleGroups.filter((group) => scopeKeys.includes(group.projectKey)),
+                : scope.projectGroups,
           viewed: activeThread ?? activeDraftThread,
         });
         if (scopedProjectRef) {

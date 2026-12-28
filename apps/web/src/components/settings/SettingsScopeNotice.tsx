@@ -33,6 +33,7 @@ interface ScopeChoice {
   icon: ReactNode;
   search: SettingsScopeSearch;
   action?: ReactNode;
+  control?: ReactNode;
 }
 
 export function SettingsScopeNotice({
@@ -41,6 +42,7 @@ export function SettingsScopeNotice({
   targetId,
   eligibleEnvironmentIds,
   renderProjectAction,
+  renderProjectControl,
   inline = false,
 }: {
   /** A line above the choices; leave it out when the page already says what to pick. */
@@ -52,6 +54,8 @@ export function SettingsScopeNotice({
   eligibleEnvironmentIds?: readonly EnvironmentId[];
   /** A project row's own control, shown on hover, on focus and always on touch. Phones leave it out. */
   renderProjectAction?: (group: SidebarProjectSnapshot) => ReactNode;
+  /** A project row's setting, always shown. Phones leave it out too. */
+  renderProjectControl?: (group: SidebarProjectSnapshot) => ReactNode;
 }) {
   const gt = useGT();
   const { selectScope, search, groups } = useSettingsScope();
@@ -109,6 +113,7 @@ export function SettingsScopeNotice({
             icon: <ProjectFavicon project={group} className="size-4 shrink-0" defer />,
             search: selectProjectAxis(search, group.projectKey),
             action: renderProjectAction?.(group),
+            control: renderProjectControl?.(group),
           }))
         : target === "environment"
           ? environments
@@ -144,7 +149,8 @@ export function SettingsScopeNotice({
             "flex w-full min-w-0 cursor-pointer items-center gap-3 text-left outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             target === "project" &&
               "[content-visibility:auto] [contain-intrinsic-block-size:auto_44px]",
-            choice.action && "first:rounded-[inherit] group-hover/choice:bg-accent/50",
+            (choice.action || choice.control) &&
+              "first:rounded-[inherit] group-hover/choice:bg-accent/50",
           )}
           onClick={() => {
             if (targetId)
@@ -183,14 +189,25 @@ export function SettingsScopeNotice({
               </SharedTooltipTrigger>
             ) : null}
           </span>
+          {choice.control ? <span aria-hidden className="hidden w-36 shrink-0 sm:block" /> : null}
           {choice.action ? <span aria-hidden className="hidden w-6 shrink-0 sm:block" /> : null}
           <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         </button>
       );
-      if (!choice.action) return row;
+      if (!choice.action && !choice.control) return row;
       return (
         <div key={key} className="group/choice relative first:rounded-t-xl last:rounded-b-xl">
           {row}
+          {choice.control ? (
+            <span
+              className={cn(
+                "absolute inset-y-0 hidden w-36 items-center sm:flex",
+                choice.action ? "end-20" : "end-11",
+              )}
+            >
+              {choice.control}
+            </span>
+          ) : null}
           <span className="absolute inset-y-0 end-11 hidden items-center opacity-0 transition-opacity group-focus-within/choice:opacity-100 group-hover/choice:opacity-100 pointer-coarse:opacity-100 sm:flex">
             {choice.action}
           </span>

@@ -3,6 +3,7 @@ import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
 import type { ServerConfig } from "@t3tools/contracts/server";
+import type { ProjectBucketAssignment, ServerSettings } from "@t3tools/contracts/settings";
 import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentProject } from "./models.ts";
@@ -19,9 +20,12 @@ export function createEnvironmentProjectAtoms(input: {
   readonly snapshotAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<OrchestrationV2ShellSnapshot | null>;
-  readonly serverConfigValueAtom?: (
-    environmentId: EnvironmentId,
-  ) => Atom.Atom<Pick<ServerConfig, "scratchWorkspaceRoot"> | null>;
+  readonly serverConfigValueAtom?: (environmentId: EnvironmentId) => Atom.Atom<
+    | (Pick<ServerConfig, "scratchWorkspaceRoot"> & {
+        readonly settings?: Pick<ServerSettings, "projectSettingsOverrides">;
+      })
+    | null
+  >;
 }) {
   const environmentProjectsAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make(
@@ -59,28 +63,34 @@ export function createEnvironmentProjectAtoms(input: {
     const ref = parseProjectKey(key);
     let previousSource: OrchestrationProjectShell | null = null;
     let previousIsScratch = false;
+    let previousBucket: ProjectBucketAssignment | undefined;
     let previousValue: EnvironmentProject | null = null;
     return Atom.make((get) => {
       const source = get(environmentProjectIndexAtom(ref.environmentId)).get(ref.projectId) ?? null;
-      const scratch =
-        source !== null &&
-        isScratchProject(
-          source,
-          input.serverConfigValueAtom
-            ? get(input.serverConfigValueAtom(ref.environmentId))?.scratchWorkspaceRoot
-            : null,
-        );
-      if (source === previousSource && scratch === previousIsScratch) {
+      const config =
+        source !== null && input.serverConfigValueAtom
+          ? get(input.serverConfigValueAtom(ref.environmentId))
+          : null;
+      const scratch = source !== null && isScratchProject(source, config?.scratchWorkspaceRoot);
+      const bucket = config?.settings?.projectSettingsOverrides[ref.projectId]?.projectBucket;
+      if (
+        source === previousSource &&
+        scratch === previousIsScratch &&
+        bucket?.name === previousBucket?.name &&
+        bucket?.setAt === previousBucket?.setAt
+      ) {
         return previousValue;
       }
       previousSource = source;
       previousIsScratch = scratch;
+      previousBucket = bucket;
       previousValue =
         source === null
           ? null
           : {
               ...scopeProject(ref.environmentId, source),
               ...(scratch ? { isScratch: true as const } : {}),
+              ...(bucket ? { bucketAssignment: bucket } : {}),
             };
       return previousValue;
     }).pipe(Atom.withLabel(`environment-project:${key}`));

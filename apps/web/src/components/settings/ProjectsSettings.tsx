@@ -11,6 +11,7 @@ import { PageEmptyState } from "../PageEmptyState";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
+import { ProjectBucketSelect } from "./ProjectBucketSelect";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { scopeProjectSettingsGroup } from "./ProjectSettingsPanel.logic";
 import { useSettingsScope } from "./SettingsScopeContext";
@@ -105,6 +106,9 @@ function ProjectList() {
     <SettingsScopeNotice
       inline
       target="project"
+      renderProjectControl={(group) =>
+        group.isScratch ? null : <ProjectBucketSelect group={group} size="xs" />
+      }
       renderProjectAction={(group) => {
         const members = group.memberProjects.filter(
           (member) => search.machine === undefined || member.environmentId === search.machine,

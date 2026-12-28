@@ -41,6 +41,7 @@ import {
   ProjectFaviconPickerDialog,
 } from "./ProjectFaviconPickerDialog";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
+import { ProjectBucketSelect } from "./ProjectBucketSelect";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ProjectRepositoriesSettings } from "./ProjectRepositoriesSettings";
 import { ProjectWorktreeLayoutSettings } from "./ProjectWorktreeLayoutSettings";
@@ -570,6 +571,13 @@ function ProjectDetail({
               </div>
             }
           />
+          {group.isScratch ? null : (
+            <SettingsRow
+              title={gt`Bucket`}
+              description={gt`Buckets, such as Work or Side projects, are choices in the project filter on every device.`}
+              control={<ProjectBucketSelect group={group} />}
+            />
+          )}
           {canOrganize ? (
             <>
               <SettingsRow

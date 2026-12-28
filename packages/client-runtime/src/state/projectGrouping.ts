@@ -9,6 +9,7 @@ import type { SidebarProjectGroupingMode, ClientSettings } from "@t3tools/contra
 import { isUncPath } from "@t3tools/shared/path";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
+import { newestProjectBucket } from "./projectBuckets.ts";
 import { normalizeProjectPathForComparison, preferredPathSeparator } from "./projects.ts";
 import { scratchProjectDefaultLabel } from "./scratchProjectTitle.ts";
 import { mSource, msg } from "gt-i18n";
@@ -415,6 +416,7 @@ export interface ProjectGroup<TProject extends EnvironmentProject = EnvironmentP
   /** Clients write every member together. When members still disagree, the project stays visible. */
   readonly pinned: boolean;
   readonly archived: boolean;
+  readonly bucket?: string | undefined;
 }
 
 /** The groups a project picker offers: archived groups left out, pinned ones first. */
@@ -536,10 +538,14 @@ export function buildProjectGroups<TProject extends EnvironmentProject>(
     readonly projects: ReadonlyArray<TProject>;
     readonly settings: ProjectGroupingSettings;
     readonly preferredEnvironmentId?: EnvironmentId | null;
+    /** Left out of the groups, but still consulted for their buckets. */
+    readonly excludedEnvironmentIds?: ReadonlySet<EnvironmentId> | undefined;
     readonly groupScratchProjects?: boolean;
   },
   resolve: M = mSource,
 ): ReadonlyArray<ProjectGroup<TProject>> {
+  const isShown = (project: TProject) =>
+    input.excludedEnvironmentIds?.has(project.environmentId) !== true;
   const resolvedPhysicalProjects = resolvePhysicalProjects(
     input.projects,
     input.settings,
@@ -558,6 +564,7 @@ export function buildProjectGroups<TProject extends EnvironmentProject>(
   const projectRefsByLogicalKey = new Map<string, ScopedProjectRef[]>();
   const seenProjectRefs = new Set<string>();
   for (const project of input.projects) {
+    if (!isShown(project)) continue;
     const physicalProjectKey = derivePhysicalProjectKey(project);
     const logicalKey =
       resolvedPhysicalProjects.get(physicalProjectKey)?.logicalKey ??
@@ -577,7 +584,9 @@ export function buildProjectGroups<TProject extends EnvironmentProject>(
   }
 
   const preferredEnvironmentId = input.preferredEnvironmentId ?? null;
-  return Array.from(groupedMembers, ([key, entries]) => {
+  return [...groupedMembers].flatMap(([key, allEntries]) => {
+    const entries = allEntries.filter((entry) => isShown(entry.winner));
+    if (entries.length === 0) return [];
     const members: ProjectGroupMember<TProject>[] = entries.map(
       ({ physicalProjectKey, winner }) => ({
         physicalProjectKey,
@@ -611,6 +620,7 @@ export function buildProjectGroups<TProject extends EnvironmentProject>(
       memberProjectRefs: projectRefsByLogicalKey.get(key) ?? [],
       pinned: members.some((member) => member.project.pinnedAt != null),
       archived: pickableProjects.length === 0,
+      bucket: newestProjectBucket(allEntries.map((entry) => entry.winner)),
     };
   });
 }

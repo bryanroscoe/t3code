@@ -1,10 +1,21 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
+import {
+  isProjectGroupInScope,
+  listProjectBuckets,
+} from "@t3tools/client-runtime/state/project-buckets";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { part, plural, T, useGT } from "gt-react";
-import { CheckIcon, FolderIcon, FolderPlusIcon, ListFilterIcon, SettingsIcon } from "lucide-react";
+import {
+  CheckIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  FoldersIcon,
+  ListFilterIcon,
+  SettingsIcon,
+} from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -42,7 +53,6 @@ import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 const ALL_PROJECTS_SCOPE_VALUE = "all";
 
 const EMPTY_PROJECT_GROUP_MAP: ReadonlyMap<string, SidebarProjectSnapshot> = new Map();
-const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
 
 function identityKey(value: string) {
   return value;
@@ -72,6 +82,8 @@ export interface SidebarProjectScopeMenuProps {
   readonly scopeGroups: readonly SidebarProjectSnapshot[];
   readonly scopedProjectGroups: readonly SidebarProjectSnapshot[];
   readonly projectScopeKeys: readonly string[];
+  /** The buckets and projects the filter shows, as the user picked them. */
+  readonly scopeNames: readonly string[];
   readonly showProjectEnvironments: boolean;
   readonly primaryEnvironmentId: EnvironmentId | null;
   readonly environmentMachineById: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
@@ -94,6 +106,7 @@ export function SidebarProjectScopeMenu({
   scopeGroups,
   scopedProjectGroups,
   projectScopeKeys,
+  scopeNames,
   showProjectEnvironments,
   primaryEnvironmentId,
   environmentMachineById,
@@ -125,7 +138,7 @@ export function SidebarProjectScopeMenu({
 
   const projectLabel =
     scopedProjectGroups.length > 0
-      ? gt`Projects: ${{ projects: scopedProjectGroups.map((project) => project.displayName).join(", ") }}`
+      ? gt`Projects: ${{ projects: scopeNames.join(", ") }}`
       : gt`Projects`;
   const [menuState, dispatchMenu] = useReducer(reduceSidebarProjectScopeMenuState, {
     open: false,
@@ -141,21 +154,27 @@ export function SidebarProjectScopeMenu({
 
   // Keeping string keys available while closed lets Base UI track selectedIndex before open
   // without allocating row maps or search sets.
+  const buckets = listProjectBuckets(scopeGroups);
   const baseKeys: readonly string[] = [
     ADD_PROJECT_SCOPE_ITEM_VALUE,
     ALL_PROJECTS_SCOPE_VALUE,
+    ...buckets.map((bucket) => bucket.key),
     ...scopeGroups.map((project) => project.projectKey),
   ];
   const projectGroupByScopeKey: ReadonlyMap<string, SidebarProjectSnapshot> = hasPopupContent
     ? new Map(scopeGroups.map((project) => [project.projectKey, project] as const))
     : EMPTY_PROJECT_GROUP_MAP;
 
+  const bucketNameByKey = new Map(buckets.map((bucket) => [bucket.key, bucket.name] as const));
+
+  const labelForKey = (key: string) => {
+    if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) return gt`Add project`;
+    if (key === ALL_PROJECTS_SCOPE_VALUE) return gt`All projects`;
+    return projectGroupByScopeKey.get(key)?.displayName ?? bucketNameByKey.get(key) ?? key;
+  };
+
   // Pinning from a row keeps rows in place while the menu is open.
   const orderedKeys = useOrderWhileOpen(baseKeys, identityKey, hasPopupContent);
-
-  const projectScopeKeySet: ReadonlySet<string> = hasPopupContent
-    ? new Set(projectScopeKeys)
-    : EMPTY_STRING_SET;
 
   const selectedKey =
     projectScopeKeys.length > 1
@@ -174,18 +193,8 @@ export function SidebarProjectScopeMenu({
           if (key === ALL_PROJECTS_SCOPE_VALUE || key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
             return false;
           }
-          const project = projectGroupByScopeKey.get(key);
-          return (
-            project !== undefined &&
-            baseFilter.contains(project.displayName.normalize("NFC"), normalizedQuery)
-          );
+          return baseFilter.contains(labelForKey(key).normalize("NFC"), normalizedQuery);
         });
-
-  const labelForKey = (key: string) => {
-    if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) return gt`Add project`;
-    if (key === ALL_PROJECTS_SCOPE_VALUE) return gt`All projects`;
-    return projectGroupByScopeKey.get(key)?.displayName ?? key;
-  };
 
   const pinShortcutLabel = hasPopupContent
     ? shortcutLabelForCommand(keybindings, "thread.pin")
@@ -352,9 +361,9 @@ export function SidebarProjectScopeMenu({
             }
             if (event.ctrlKey || event.altKey || event.metaKey) return;
             if (event.shiftKey && event.key === "Enter") {
-              if (!project) return;
+              if (!scopeKey || (!project && !bucketNameByKey.has(scopeKey))) return;
               event.preventDefault();
-              onToggleProjectScopeKey(project.projectKey);
+              onToggleProjectScopeKey(scopeKey);
               return;
             }
             if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) {
@@ -402,9 +411,13 @@ export function SidebarProjectScopeMenu({
               );
             }
             const project = projectGroupByScopeKey.get(key) ?? null;
+            const isBucket = bucketNameByKey.has(key);
+            // A selected bucket marks its projects too: Shift+click takes one of them out.
             const isSelected = project
-              ? projectScopeKeySet.has(key)
-              : projectScopeKeys.length === 0;
+              ? isProjectGroupInScope({ key, bucket: project.bucket }, projectScopeKeys)
+              : isBucket
+                ? projectScopeKeys.includes(key)
+                : projectScopeKeys.length === 0;
             return (
               <ComboboxItem
                 key={key}
@@ -428,13 +441,15 @@ export function SidebarProjectScopeMenu({
                       className="size-4 shrink-0"
                       defer
                     />
+                  ) : isBucket ? (
+                    <FoldersIcon className="size-4 shrink-0" />
                   ) : (
                     <FolderIcon className="size-4 shrink-0" />
                   )}
                 </ProjectScopeRowIcon>
                 <span
                   className="min-w-0 truncate text-sm"
-                  dir={project ? textDirection(label) : undefined}
+                  dir={project || isBucket ? textDirection(label) : undefined}
                 >
                   {label}
                 </span>
@@ -474,7 +489,7 @@ export function SidebarProjectScopeMenu({
                     }
                   />
                 ) : (
-                  // Keeps "All projects" as tall as the project rows.
+                  // Keeps these rows as tall as the project rows.
                   <span className="ml-auto size-7 shrink-0 sm:size-6" />
                 )}
               </ComboboxItem>

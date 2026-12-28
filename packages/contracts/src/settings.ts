@@ -1355,6 +1355,17 @@ export const ProjectProviderInstanceOverride = Schema.Struct({
 });
 export type ProjectProviderInstanceOverride = typeof ProjectProviderInstanceOverride.Type;
 
+export const PROJECT_BUCKET_NAME_MAX_LENGTH = 40;
+
+/** The bucket a project is filed under. A null name takes it out; the newest `setAt` wins across checkouts. */
+export const ProjectBucketAssignment = Schema.Struct({
+  name: Schema.NullOr(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(PROJECT_BUCKET_NAME_MAX_LENGTH)),
+  ),
+  setAt: IsoDateTime,
+});
+export type ProjectBucketAssignment = typeof ProjectBucketAssignment.Type;
+
 /** Absent keys inherit; null is a value for nullable settings.
  * providerInstances overrides fields per instance; other keys replace the whole setting. */
 export const ProjectSettingsOverrides = Schema.Struct({
@@ -1391,7 +1402,9 @@ export const ProjectSettingsOverrides = Schema.Struct({
   // Sparse: merged per name over the environment's value, not a replacement.
   mcpServers: ForwardCompatibleOptional(McpServerProjectOverrides),
   disabledSkills: ForwardCompatibleOptional(DisabledSkillsProjectOverride),
-} satisfies Record<ProjectScopedServerSettingKey | "providerInstances", unknown>);
+  // Organizes projects in clients. Stored here because servers keep keys they do not know.
+  projectBucket: ForwardCompatibleOptional(ProjectBucketAssignment),
+} satisfies Record<ProjectScopedServerSettingKey | "providerInstances" | "projectBucket", unknown>);
 export type ProjectSettingsOverrides = typeof ProjectSettingsOverrides.Type;
 
 // Whole-entry writers must round-trip unknown keys; keep the type closed to catch misspellings.

@@ -2,6 +2,13 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
 import {
+  isProjectBucketScopeKey,
+  isProjectGroupInScope,
+  listProjectBuckets,
+  projectScopeNames,
+  toggleProjectScopeKey,
+} from "@t3tools/client-runtime/state/project-buckets";
+import {
   buildProjectGroups,
   derivePhysicalProjectKey,
   isPickableProjectMember,
@@ -52,6 +59,7 @@ export interface SidebarProjectSnapshot extends Project {
   remoteEnvironmentLabels: readonly string[];
   pinned: boolean;
   archived: boolean;
+  bucket?: string | undefined;
 }
 
 export function projectGroupsSpanEnvironments(
@@ -101,6 +109,10 @@ export function resolveSidebarProjectScopeKey(input: {
   readonly canClearMissingScope?: boolean;
 }): string | null {
   if (input.key === null) return null;
+  if (isProjectBucketScopeKey(input.key)) {
+    const missing = !listProjectBuckets(input.groups).some((bucket) => bucket.key === input.key);
+    return missing && input.canClearMissingScope ? null : input.key;
+  }
   const group =
     input.groups.find((candidate) => candidate.projectKey === input.key) ??
     input.groups.find(
@@ -132,13 +144,13 @@ export function filterSidebarProjectScopeKeysByEnvironment(input: {
 }): readonly string[] {
   if (input.environmentIds.every((id) => input.excludedEnvironmentIds.has(id))) return input.keys;
   // Only an explicit deselection drops a project. Already hidden and unloaded groups keep their keys.
-  const hidden = new Set(
-    input.groups
-      .filter((group) =>
-        group.memberProjectRefs.every((ref) => input.excludedEnvironmentIds.has(ref.environmentId)),
-      )
-      .map((group) => group.projectKey),
-  );
+  const isHidden = (group: SidebarProjectSnapshot) =>
+    group.memberProjectRefs.every((ref) => input.excludedEnvironmentIds.has(ref.environmentId));
+  const hidden = new Set(input.groups.filter(isHidden).map((group) => group.projectKey));
+  const shownBuckets = listProjectBuckets(input.groups.filter((group) => !isHidden(group)));
+  for (const { key } of listProjectBuckets(input.groups)) {
+    if (!shownBuckets.some((bucket) => bucket.key === key)) hidden.add(key);
+  }
   return input.keys.filter(
     (key) => !hidden.has(resolveSidebarProjectScopeKey({ ...input, key }) ?? key),
   );
@@ -154,7 +166,7 @@ export function resolveSidebarProjectScope(
     projectScopeKeys.length === 0
       ? []
       : pickableProjectGroups(input.groups).filter((group) =>
-          projectScopeKeys.includes(group.projectKey),
+          isProjectGroupInScope(toScopeGroup(group), projectScopeKeys),
         );
   const scopedProjectKeys =
     projectGroups.length === 0
@@ -164,7 +176,30 @@ export function resolveSidebarProjectScope(
             group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
           ),
         );
-  return { projectScopeKeys, projectGroups, scopedProjectKeys };
+  const scopeNames = projectScopeNames(input.groups.map(toScopeGroup), projectScopeKeys);
+  return { projectScopeKeys, projectGroups, scopedProjectKeys, scopeNames };
+}
+
+function toScopeGroup(group: SidebarProjectSnapshot) {
+  return {
+    key: group.projectKey,
+    label: group.displayName,
+    bucket: group.bucket,
+    archived: group.archived,
+  };
+}
+
+export function toggleSidebarProjectScopeKey(input: {
+  readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
+  readonly keys: ReadonlyArray<string>;
+  readonly key: string;
+  readonly settings?: ProjectGroupingSettings;
+}): string[] {
+  return toggleProjectScopeKey({
+    groups: input.groups.map(toScopeGroup),
+    keys: resolveSidebarProjectScopeKeys(input),
+    key: input.key,
+  });
 }
 
 // Browser history, thread menus and pull-request actions can all ask for the same
@@ -224,12 +259,10 @@ export function buildSidebarProjectSnapshots(
   },
   resolve: MessageResolver = mSource,
 ): SidebarProjectSnapshot[] {
-  const excluded = input.excludedEnvironmentIds;
   return buildProjectGroups(
     {
-      projects: excluded?.size
-        ? input.projects.filter((project) => !excluded.has(project.environmentId))
-        : input.projects,
+      projects: input.projects,
+      excludedEnvironmentIds: input.excludedEnvironmentIds,
       groupScratchProjects: input.groupScratchProjects ?? false,
       settings: input.settings,
       preferredEnvironmentId: input.primaryEnvironmentId,
@@ -286,6 +319,7 @@ export function buildSidebarProjectSnapshots(
       remoteEnvironmentLabels,
       pinned: group.pinned,
       archived: group.archived,
+      bucket: group.bucket,
     };
   });
 }
