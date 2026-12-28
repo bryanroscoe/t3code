@@ -1,3 +1,9 @@
+import type {
+  HomeFilterChoice,
+  HomeFilterMenu,
+  HomeFilterMenus,
+  HomeThreadFilter,
+} from "@t3tools/client-runtime/state/home-thread-filter";
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
@@ -40,24 +46,35 @@ export function homeListFilterEnvironments(
   );
 }
 
-export interface HomeListFilterMenuProject {
-  readonly key: string;
-  readonly label: string;
+/** The filter's choices as menu rows; a computer's row shows what kind of machine it is. */
+export function homeListFilterChoiceIcon(
+  choice: HomeFilterChoice,
+  environments: ReadonlyArray<HomeListFilterMenuEnvironment>,
+): string | undefined {
+  if (choice.kind === "bucket") return "folder";
+  return environments.find((entry) => entry.environmentId === choice.environmentId)?.icon;
 }
 
 export function buildHomeListFilterMenuItems(
   props: {
     readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
-    readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
-    readonly selectedEnvironmentId: EnvironmentId | null;
-    readonly selectedProjectKey: string | null;
-    readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
-    readonly onProjectChange: (projectKey: string | null) => void;
+    readonly menus: HomeFilterMenus;
+    readonly onFilterChange: (filter: HomeThreadFilter) => void;
     readonly onSelectThreads?: () => void;
   },
   resolve: MessageResolver = mSource,
 ): AppBarMenuItem[] {
-  const items: AppBarMenuItem[] = [
+  const choiceItems = (menu: HomeFilterMenu) =>
+    menu.choices.map((choice) => ({
+      id: choice.id,
+      title: choice.title,
+      icon: homeListFilterChoiceIcon(choice, props.environments),
+      selected: choice.selected,
+      keepsMenuPresented: true,
+      onPress: () => props.onFilterChange(choice.next),
+    }));
+  const { environment, project } = props.menus;
+  return [
     ...(props.onSelectThreads
       ? [
           {
@@ -68,47 +85,23 @@ export function buildHomeListFilterMenuItems(
           },
         ]
       : []),
-    {
-      id: "environment",
-      title: resolve(msg({ context: "filter menu heading" })`Environment`),
-      items: [
-        {
-          id: "all-environments",
-          title: resolve(msg("All environments")),
-          selected: props.selectedEnvironmentId === null,
-          onPress: () => props.onEnvironmentChange(null),
-        },
-        ...props.environments.map((environment) => ({
-          id: `environment:${environment.environmentId}`,
-          title: environment.label,
-          icon: environment.icon,
-          selected: props.selectedEnvironmentId === environment.environmentId,
-          onPress: () => props.onEnvironmentChange(environment.environmentId),
-        })),
-      ],
-    },
+    ...(environment
+      ? [
+          {
+            id: "environment",
+            title: resolve(msg({ context: "filter menu heading" })`Environment`),
+            items: choiceItems(environment),
+          },
+        ]
+      : []),
+    ...(project.choices.length > 1
+      ? [
+          {
+            id: "project",
+            title: resolve(msg({ context: "filter menu heading" })`Project`),
+            items: choiceItems(project),
+          },
+        ]
+      : []),
   ];
-
-  if (props.projects.length > 0) {
-    items.push({
-      id: "project",
-      title: resolve(msg({ context: "filter menu heading" })`Project`),
-      items: [
-        {
-          id: "project:all",
-          title: resolve(msg("All projects")),
-          selected: props.selectedProjectKey === null,
-          onPress: () => props.onProjectChange(null),
-        },
-        ...props.projects.map((project) => ({
-          id: `project:${project.key}`,
-          title: project.label,
-          selected: props.selectedProjectKey === project.key,
-          onPress: () => props.onProjectChange(project.key),
-        })),
-      ],
-    });
-  }
-
-  return items;
 }

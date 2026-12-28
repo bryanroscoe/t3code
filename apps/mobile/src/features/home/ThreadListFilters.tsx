@@ -1,22 +1,26 @@
+import {
+  EMPTY_HOME_THREAD_FILTER,
+  type HomeFilterMenu,
+  type HomeFilterMenus,
+  type HomeThreadFilter,
+} from "@t3tools/client-runtime/state/home-thread-filter";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { Pressable, ScrollView } from "react-native";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Chip } from "../../components/ui/Chip";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type {
-  HomeListFilterMenuEnvironment,
-  HomeListFilterMenuProject,
+import {
+  homeListFilterChoiceIcon,
+  type HomeListFilterMenuEnvironment,
 } from "./home-list-filter-menu";
 
 export function ThreadListFilters(props: {
   readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
-  readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
-  readonly selectedEnvironmentId: EnvironmentId | null;
-  readonly selectedProjectKey: string | null;
-  readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
-  readonly onProjectChange: (projectKey: string | null) => void;
+  readonly menus: HomeFilterMenus;
+  readonly onlyEnvironmentId: EnvironmentId | null;
+  readonly onFilterChange: (filter: HomeThreadFilter) => void;
   readonly selectionActive?: boolean;
   readonly onToggleSelectionMode?: () => void;
   /** List padding the scroller bleeds through so pills start where row content does. */
@@ -24,12 +28,22 @@ export function ThreadListFilters(props: {
 }) {
   const gt = useGT();
   const { themeAppearance } = useAppearancePreferences();
-  const selectedEnvironment = props.environments.find(
-    (environment) => environment.environmentId === props.selectedEnvironmentId,
-  );
-  const selectedProject = props.projects.find(
-    (project) => project.key === props.selectedProjectKey,
-  );
+  const { environment, project } = props.menus;
+  const menuProps = (menu: HomeFilterMenu) => ({
+    label: menu.label,
+    active: menu.active,
+    actions: menu.choices.map((choice) => ({
+      id: choice.id,
+      title: choice.title,
+      image: homeListFilterChoiceIcon(choice, props.environments),
+      state: choice.selected ? ("on" as const) : ("off" as const),
+      attributes: { keepsMenuPresented: true },
+    })),
+    onSelect: (id: string) => {
+      const choice = menu.choices.find((candidate) => candidate.id === id);
+      if (choice) props.onFilterChange(choice.next);
+    },
+  });
   return (
     <ScrollView
       horizontal
@@ -37,72 +51,23 @@ export function ThreadListFilters(props: {
       style={{ marginHorizontal: -props.gutter, overflow: "visible" }}
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10, gap: 8 }}
     >
-      <ListFilterMenu
-        label={selectedEnvironment?.label ?? gt`All environments`}
-        selectionIcon={selectedEnvironment?.icon}
-        accessibilityLabel={gt`Filter threads by environment`}
-        active={selectedEnvironment !== undefined}
-        actions={[
-          {
-            id: "all",
-            title: gt`All environments`,
-            state: props.selectedEnvironmentId === null ? "on" : "off",
-          },
-          ...props.environments.map((environment) => ({
-            id: JSON.stringify(environment.environmentId),
-            title: environment.label,
-            image: environment.icon,
-            state:
-              environment.environmentId === props.selectedEnvironmentId
-                ? ("on" as const)
-                : ("off" as const),
-          })),
-        ]}
-        onSelect={(id) => {
-          if (id === "all") props.onEnvironmentChange(null);
-          else {
-            const environment = props.environments.find(
-              (candidate) => JSON.stringify(candidate.environmentId) === id,
-            );
-            if (environment) props.onEnvironmentChange(environment.environmentId);
+      {environment ? (
+        <ListFilterMenu
+          {...menuProps(environment)}
+          selectionIcon={
+            props.environments.find((entry) => entry.environmentId === props.onlyEnvironmentId)
+              ?.icon
           }
-        }}
-      />
-      <ListFilterMenu
-        label={selectedProject?.label ?? gt`All projects`}
-        accessibilityLabel={gt`Filter threads by project`}
-        active={selectedProject !== undefined}
-        actions={[
-          {
-            id: "all",
-            title: gt`All projects`,
-            state: props.selectedProjectKey === null ? "on" : "off",
-          },
-          ...props.projects.map((project) => ({
-            id: JSON.stringify(project.key),
-            title: project.label,
-            state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
-          })),
-        ]}
-        onSelect={(id) => {
-          if (id === "all") props.onProjectChange(null);
-          else {
-            const project = props.projects.find(
-              (candidate) => JSON.stringify(candidate.key) === id,
-            );
-            if (project) props.onProjectChange(project.key);
-          }
-        }}
-      />
-      {props.selectedEnvironmentId !== null || props.selectedProjectKey !== null ? (
+          accessibilityLabel={gt`Filter threads by environment`}
+        />
+      ) : null}
+      <ListFilterMenu {...menuProps(project)} accessibilityLabel={gt`Filter threads by project`} />
+      {environment?.active || project.active ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Reset thread filters`}
           className="h-8 w-8 items-center justify-center"
-          onPress={() => {
-            props.onEnvironmentChange(null);
-            props.onProjectChange(null);
-          }}
+          onPress={() => props.onFilterChange(EMPTY_HOME_THREAD_FILTER)}
         >
           <SymbolView name="xmark.circle.fill" size={18} tintColorClassName="accent-icon-muted" />
         </Pressable>

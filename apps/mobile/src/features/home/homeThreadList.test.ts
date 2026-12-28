@@ -80,7 +80,6 @@ describe("home project scopes", () => {
     );
     const scopes = buildHomeProjectScopes({
       projects,
-      environmentId: null,
       projectGroupingMode: "separate",
     });
     expect(scopes).toHaveLength(2);
@@ -100,7 +99,7 @@ describe("home project scopes", () => {
     );
     const remoteScopes = buildHomeProjectScopes({
       projects,
-      environmentId: remoteEnvironmentId,
+      excludedEnvironmentIds: new Set([localEnvironmentId]),
       projectGroupingMode: "separate",
     });
     const remoteScratch = remoteScopes.find((scope) => scope.representative.isScratch)!;
@@ -140,7 +139,6 @@ describe("home project scopes", () => {
     expect(
       buildHomeProjectScopes({
         projects,
-        environmentId: null,
         projectGroupingMode: "repository",
       }),
     ).toHaveLength(2);

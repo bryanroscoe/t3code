@@ -14,6 +14,8 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { SavedViewIdentity } from "@t3tools/client-runtime/saved-views";
 import { readSearchQueryHistory } from "@t3tools/client-runtime/search-query-history";
+import { SavedHomeThreadFilter } from "@t3tools/client-runtime/state/home-thread-filter";
+import { SavedProjectBuckets } from "@t3tools/client-runtime/state/project-buckets";
 import {
   PullRequestListControls,
   PullRequestSavedView,
@@ -59,12 +61,6 @@ export type IssueSavedView = typeof IssueSavedView.Type;
 const isIssueSavedView = Schema.is(IssueSavedView);
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 const isReviewPromptHistory = Schema.is(ReviewPromptHistory);
-
-const ThreadListFilters = Schema.Struct({
-  environmentId: Schema.NullOr(EnvironmentId),
-  projectKey: Schema.NullOr(Schema.String),
-});
-export type ThreadListFilters = typeof ThreadListFilters.Type;
 
 const PullRequestListPreferences = Schema.Struct({
   environmentId: Schema.NullOr(Schema.String),
@@ -118,7 +114,8 @@ const PullRequestActivityVisibility = Schema.Struct({
 });
 export type PullRequestActivityVisibility = typeof PullRequestActivityVisibility.Type;
 
-const isThreadListFilters = Schema.is(ThreadListFilters);
+const isThreadListFilters = Schema.is(SavedHomeThreadFilter);
+const isSavedProjectBuckets = Schema.is(SavedProjectBuckets);
 const isPullRequestActivityVisibility = Schema.is(PullRequestActivityVisibility);
 const isWorkspaceSelections = Schema.is(WorkspaceSelections);
 const isPullRequestListPreferences = Schema.is(PullRequestListPreferences);
@@ -213,7 +210,8 @@ export interface Preferences {
   readonly threadListCollapsedProjectFolders?: readonly string[];
   /** Thread groups collapsed or expanded away from how their section starts. */
   readonly threadListToggledGroups?: readonly string[];
-  readonly threadListFilters?: ThreadListFilters;
+  readonly threadListFilters?: SavedHomeThreadFilter;
+  readonly projectBuckets?: SavedProjectBuckets;
   readonly threadSearchHistory?: ReadonlyArray<string>;
   readonly pullRequestListFilters?: PullRequestListPreferences;
   readonly workspaceSelections?: WorkspaceSelections;
@@ -330,7 +328,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListWorkingShelfExpanded?: boolean;
     threadListCollapsedProjectFolders?: readonly string[];
     threadListToggledGroups?: readonly string[];
-    threadListFilters?: ThreadListFilters;
+    threadListFilters?: SavedHomeThreadFilter;
+    projectBuckets?: SavedProjectBuckets;
     threadSearchHistory?: ReadonlyArray<string>;
     pullRequestListFilters?: PullRequestListPreferences;
     workspaceSelections?: WorkspaceSelections;
@@ -588,6 +587,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (isThreadListFilters(parsed.threadListFilters)) {
     preferences.threadListFilters = parsed.threadListFilters;
+  }
+  if (isSavedProjectBuckets(parsed.projectBuckets)) {
+    preferences.projectBuckets = parsed.projectBuckets;
   }
   if (Array.isArray(parsed.threadSearchHistory)) {
     preferences.threadSearchHistory = readSearchQueryHistory(parsed.threadSearchHistory);

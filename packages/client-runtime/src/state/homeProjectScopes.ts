@@ -10,6 +10,11 @@ import { mSource, type M } from "gt-i18n";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import {
+  isProjectBucketScopeKey,
+  isProjectGroupInScope,
+  projectScopeNames,
+} from "./projectBuckets.ts";
+import {
   buildProjectGroups,
   memberIconFallbacks,
   pickableProjectGroups,
@@ -29,6 +34,15 @@ export interface HomeProjectScope {
   readonly projectRefs: ReadonlyArray<ScopedProjectRef>;
   readonly pinned: boolean;
   readonly archived: boolean;
+  readonly bucket?: string | undefined;
+}
+
+/** The projects a thread list is narrowed to, named as they were picked. */
+export interface HomeProjectFilter {
+  readonly keys: ReadonlyArray<string>;
+  readonly title: string;
+  readonly scopes: ReadonlyArray<HomeProjectScope>;
+  readonly projectRefs: ReadonlyArray<ScopedProjectRef>;
 }
 
 const projectKey = (environmentId: EnvironmentId, projectId: ProjectId) =>
@@ -48,17 +62,15 @@ function getProjectSortTimestamp(
 export function buildHomeProjectScopes(
   input: {
     readonly projects: ReadonlyArray<EnvironmentProject>;
-    readonly environmentId: EnvironmentId | null;
+    readonly excludedEnvironmentIds?: ReadonlySet<EnvironmentId>;
     readonly projectGroupingMode: SidebarProjectGroupingMode;
   },
   resolve: M = mSource,
 ): ReadonlyArray<HomeProjectScope> {
-  const projects = input.projects.filter(
-    (project) => input.environmentId === null || project.environmentId === input.environmentId,
-  );
   return buildProjectGroups(
     {
-      projects,
+      projects: input.projects,
+      excludedEnvironmentIds: input.excludedEnvironmentIds,
       groupScratchProjects: true,
       settings: {
         sidebarProjectGroupingMode: input.projectGroupingMode,
@@ -75,6 +87,7 @@ export function buildHomeProjectScopes(
       projectRefs: group.memberProjectRefs,
       pinned: group.pinned,
       archived: group.archived,
+      bucket: group.bucket,
     };
   });
 }
@@ -107,40 +120,43 @@ export function homeProjectDisplayNamesByKey(
   );
 }
 
-/** The scope the thread list's project filter shows; an archived or unknown key shows all projects. */
-export function resolveHomeProjectFilterScope(
+/** What the thread list's project filter shows; archived and unknown keys alone show all projects. */
+export function resolveHomeProjectFilter(
   scopes: ReadonlyArray<HomeProjectScope>,
   projects: ReadonlyArray<EnvironmentProject>,
   options: {
-    readonly selectedProjectKey: string | null;
+    readonly projectKeys: ReadonlyArray<string>;
     readonly projectGroupingMode: SidebarProjectGroupingMode;
   },
-): HomeProjectScope | null {
+): HomeProjectFilter | null {
+  if (options.projectKeys.length === 0) return null;
   // A legacy per-environment scratch key resolves here; the stored value is only
   // rewritten when the user picks a filter.
-  const key = resolveScratchProjectScopeKey(options.selectedProjectKey, projects, {
-    sidebarProjectGroupingMode: options.projectGroupingMode,
-    sidebarProjectGroupingOverrides: {},
-  });
-  return pickableProjectGroups(scopes).find((scope) => scope.key === key) ?? null;
-}
-
-export function findHomeProjectScope(
-  scopes: ReadonlyArray<HomeProjectScope>,
-  key: string | null,
-): HomeProjectScope | null {
-  if (key === null) {
-    return null;
-  }
-  return (
-    scopes.find((scope) => scope.key === key) ??
-    scopes.find((scope) =>
-      scope.projectRefs.some(
-        (projectRef) => projectKey(projectRef.environmentId, projectRef.projectId) === key,
-      ),
-    ) ??
-    null
+  const picked = new Set(
+    options.projectKeys.map((key) =>
+      isProjectBucketScopeKey(key)
+        ? key
+        : (resolveScratchProjectScopeKey(key, projects, {
+            sidebarProjectGroupingMode: options.projectGroupingMode,
+            sidebarProjectGroupingOverrides: {},
+          }) ?? key),
+    ),
   );
+  const pickable = pickableProjectGroups(scopes);
+  const keys = [...picked].filter((key) =>
+    pickable.some((scope) => isProjectGroupInScope(scope, [key])),
+  );
+  if (keys.length === 0) return null;
+  const selected = pickable.filter((scope) => isProjectGroupInScope(scope, keys));
+  return {
+    keys,
+    title: projectScopeNames(
+      pickable.map(({ key, bucket, archived, title }) => ({ key, bucket, archived, label: title })),
+      keys,
+    ).join(", "),
+    scopes: selected,
+    projectRefs: selected.flatMap((scope) => scope.projectRefs),
+  };
 }
 
 export function sortHomeProjectScopes(input: {
@@ -220,7 +236,6 @@ export function homeProjectGroupOrder(
     scopes: buildHomeProjectScopes(
       {
         projects: input.projects,
-        environmentId: null,
         projectGroupingMode: input.projectGroupingMode,
       },
       resolve,
@@ -239,11 +254,10 @@ export function homeProjectGroupOrder(
 export function buildBoringProjectFolderScopes(input: {
   readonly projectScopes: ReadonlyArray<HomeProjectScope>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  readonly filterScope: HomeProjectScope | null;
+  readonly filterScopes: ReadonlyArray<HomeProjectScope> | null;
 }): ReadonlyArray<HomeProjectScope> {
-  if (input.filterScope !== null) return [input.filterScope];
   const sorted = sortHomeProjectScopes({
-    scopes: input.projectScopes,
+    scopes: input.filterScopes ?? input.projectScopes,
     threads: input.threads,
     pendingTasks: [],
     projectSortOrder: "updated_at",

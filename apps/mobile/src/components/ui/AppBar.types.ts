@@ -32,6 +32,8 @@ export type AppBarMenuItem =
       readonly disabled?: boolean;
       readonly selected?: boolean;
       readonly destructive?: boolean;
+      /** Android: picking this leaves the menu open, for a menu where several rows can be on. */
+      readonly keepsMenuPresented?: boolean;
       readonly onPress: () => void;
     }
   | {

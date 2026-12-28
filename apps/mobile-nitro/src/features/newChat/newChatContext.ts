@@ -131,11 +131,7 @@ export function useNewChatContext(draft: NewChatDraft) {
     project !== null && isScratchProject(project, config?.scratchWorkspaceRoot);
   // The project's name as the thread list groups it (its repository), like apps/mobile's heading.
   const scopes = useMemo(
-    () =>
-      buildHomeProjectScopes(
-        { projects: allProjects, environmentId: null, projectGroupingMode },
-        m,
-      ),
+    () => buildHomeProjectScopes({ projects: allProjects, projectGroupingMode }, m),
     [allProjects, projectGroupingMode, m],
   );
   const projectLabel =

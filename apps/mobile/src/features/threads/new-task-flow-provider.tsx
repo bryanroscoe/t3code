@@ -259,7 +259,6 @@ export function NewTaskFlowProvider(
     scopes: buildHomeProjectScopes(
       {
         projects,
-        environmentId: null,
         projectGroupingMode: groupingSettings.sidebarProjectGroupingMode,
       },
       messages,

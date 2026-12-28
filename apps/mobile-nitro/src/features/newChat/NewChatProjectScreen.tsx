@@ -149,10 +149,7 @@ function ProjectPicker(props: { readonly draft: NewChatDraft }) {
     () =>
       pickableProjectGroups(
         sortHomeProjectScopes({
-          scopes: buildHomeProjectScopes(
-            { projects: allProjects, environmentId: null, projectGroupingMode },
-            m,
-          ),
+          scopes: buildHomeProjectScopes({ projects: allProjects, projectGroupingMode }, m),
           threads,
           pendingTasks: [],
           projectSortOrder: "updated_at",

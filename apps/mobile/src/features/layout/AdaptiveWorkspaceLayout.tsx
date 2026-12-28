@@ -63,7 +63,6 @@ import {
   isWorkspaceListPath,
   nativeInspectorColumnWidth,
 } from "../../lib/layout";
-import type { ThreadListFilters } from "../../persistence/mobile-preferences";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useProjects } from "../../state/entities";
 import { readNewThreadProject } from "../../state/new-thread-project";
@@ -98,12 +97,12 @@ import {
   useWorkspaceTabsSelector,
 } from "./workspace/WorkspaceTabsContext";
 import { HomeListOptionsProvider } from "../home/home-list-options";
-import { buildHomeProjectScopes, resolveHomeProjectFilterScope } from "../home/homeThreadList";
 import {
-  newTaskDestination,
-  newTaskFilteredProject,
-  newTaskListEnvironmentId,
-} from "../threads/new-task-project-selection";
+  fromSavedHomeThreadFilter,
+  resolveHomeThreadFilter,
+  type SavedHomeThreadFilter,
+} from "@t3tools/client-runtime/state/home-thread-filter";
+import { newTaskDestination, newTaskFilteredProject } from "../threads/new-task-project-selection";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import { PaneContext } from "../../components/ui/Pane";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
@@ -281,7 +280,7 @@ function AdaptiveWorkspaceLayoutContent(
     readonly workspaceRouteName: string | undefined;
   } & {
     readonly projectGroupingMode: SidebarProjectGroupingMode;
-    readonly savedThreadListFilters?: ThreadListFilters | undefined;
+    readonly savedThreadListFilters?: SavedHomeThreadFilter | undefined;
   },
 ) {
   const gt = useGT();
@@ -642,14 +641,17 @@ function AdaptiveWorkspaceLayoutContent(
         : undefined;
     const preferences = appAtomRegistry.get(mobilePreferencesAtom);
     const saved = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
-    const listFilters = saved?.threadListFilters;
     const environments = appAtomRegistry.get(workspaceConnections.environmentsAtom);
-    const listEnvironmentId = newTaskListEnvironmentId(listFilters?.environmentId, environments);
-    const filteredScope = resolveHomeProjectFilterScope(
-      buildHomeProjectScopes({ projects, environmentId: listEnvironmentId, projectGroupingMode }),
+    const { projectFilter, onlyEnvironmentId } = resolveHomeThreadFilter({
+      filter: fromSavedHomeThreadFilter(saved?.threadListFilters),
+      environmentIds: environments
+        .filter((environment) => environment.isEnabled)
+        .map((environment) => environment.environmentId),
       projects,
-      { selectedProjectKey: listFilters?.projectKey ?? null, projectGroupingMode },
-    );
+      projectGroupingMode,
+    });
+    // Only a list narrowed to one project says where a new thread goes.
+    const filteredScope = projectFilter?.scopes.length === 1 ? projectFilter.scopes[0] : undefined;
     const connectedEnvironmentIds = new Set(
       environments
         .filter((environment) => environment.connectionState === "connected")
@@ -663,7 +665,7 @@ function AdaptiveWorkspaceLayoutContent(
       filteredProject: filteredScope
         ? newTaskFilteredProject(
             filteredScope,
-            listEnvironmentId,
+            onlyEnvironmentId,
             connectedEnvironmentIds,
             saved?.lastThreadProject,
           )

@@ -27,6 +27,8 @@ vi.mock("../../state/threads", () => ({
 }));
 vi.mock("../../state/atom-registry", () => ({ appAtomRegistry: undefined }));
 
+const noEnvironmentIds: ReadonlySet<EnvironmentId> = new Set();
+
 it("reuses a large thread list across tab renders and updates when its inputs change", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   using _globals = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
@@ -51,7 +53,7 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
   const input: Parameters<typeof useThreadList>[0] = {
     threads,
     pendingTasks: [],
-    environmentId: null,
+    excludedEnvironmentIds: noEnvironmentIds,
     projectRefs: null,
     searchQuery: "",
     searchMatches: new Map(),
@@ -113,7 +115,14 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
       .items.filter((item, index) => !threadListRowsAreEqual(initial.items[index]!, item)),
   ).toEqual([]);
 
-  await act(async () => root.render(<Probe input={{ ...input, environmentId }} tab="chats" />));
+  await act(async () =>
+    root.render(
+      <Probe
+        input={{ ...input, excludedEnvironmentIds: new Set([otherEnvironmentId]) }}
+        tab="chats"
+      />,
+    ),
+  );
   expect(seen.at(-1)!.layout.items).toHaveLength(85);
   expect(seen.at(-1)!.layout.settledCount).toBe(525);
   expect(
@@ -335,7 +344,7 @@ it("keeps list layout, resolvers, and unaffected rows stable across 12 hosts bec
     const list = useThreadList({
       threads,
       pendingTasks,
-      environmentId: null,
+      excludedEnvironmentIds: noEnvironmentIds,
       projectRefs: null,
       searchQuery: "",
       searchMatches,
@@ -531,7 +540,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
   let latest: ReturnType<typeof useThreadList> | undefined;
   function Probe(props: {
     readonly workingShelfEnabled: boolean;
-    readonly environmentId: EnvironmentId | null;
+    readonly excludedEnvironmentIds: ReadonlySet<EnvironmentId>;
     readonly searchQuery: string;
     readonly pinReorderEnvironmentIds: ReadonlySet<EnvironmentId>;
     readonly activeReorderEnvironmentIds: ReadonlySet<EnvironmentId>;
@@ -539,7 +548,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
     const result = useThreadList({
       threads,
       pendingTasks,
-      environmentId: props.environmentId,
+      excludedEnvironmentIds: props.excludedEnvironmentIds,
       projectRefs: null,
       searchQuery: props.searchQuery,
       searchMatches,
@@ -579,7 +588,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
       <RegistryContext value={registry}>
         <Probe
           workingShelfEnabled={true}
-          environmentId={null}
+          excludedEnvironmentIds={noEnvironmentIds}
           searchQuery=""
           pinReorderEnvironmentIds={onlineOnly}
           activeReorderEnvironmentIds={onlineOnly}
@@ -601,7 +610,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
       <RegistryContext value={registry}>
         <Probe
           workingShelfEnabled={false}
-          environmentId={null}
+          excludedEnvironmentIds={noEnvironmentIds}
           searchQuery=""
           pinReorderEnvironmentIds={onlineOnly}
           activeReorderEnvironmentIds={onlineOnly}
@@ -623,7 +632,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
       <RegistryContext value={registry}>
         <Probe
           workingShelfEnabled={true}
-          environmentId={offlineEnvId}
+          excludedEnvironmentIds={onlineOnly}
           searchQuery=""
           pinReorderEnvironmentIds={new Set()}
           activeReorderEnvironmentIds={new Set()}
@@ -638,7 +647,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
       <RegistryContext value={registry}>
         <Probe
           workingShelfEnabled={true}
-          environmentId={offlineEnvId}
+          excludedEnvironmentIds={onlineOnly}
           searchQuery=""
           pinReorderEnvironmentIds={onlineOnly}
           activeReorderEnvironmentIds={onlineOnly}
@@ -654,7 +663,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
       <RegistryContext value={registry}>
         <Probe
           workingShelfEnabled={false}
-          environmentId={offlineEnvId}
+          excludedEnvironmentIds={onlineOnly}
           searchQuery=""
           pinReorderEnvironmentIds={new Set()}
           activeReorderEnvironmentIds={new Set()}
@@ -668,7 +677,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
       <RegistryContext value={registry}>
         <Probe
           workingShelfEnabled={false}
-          environmentId={offlineEnvId}
+          excludedEnvironmentIds={onlineOnly}
           searchQuery=""
           pinReorderEnvironmentIds={onlineOnly}
           activeReorderEnvironmentIds={onlineOnly}
@@ -684,7 +693,7 @@ it("computes per-row reorderSupported accurately across single pinned, active, s
       <RegistryContext value={registry}>
         <Probe
           workingShelfEnabled={false}
-          environmentId={null}
+          excludedEnvironmentIds={noEnvironmentIds}
           searchQuery="Match"
           pinReorderEnvironmentIds={onlineOnly}
           activeReorderEnvironmentIds={onlineOnly}

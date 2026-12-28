@@ -198,7 +198,14 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
     return true;
   });
 
-  const parent = path[path.length - 1] ?? null;
+  // A pick that leaves the menu open can change its rows, so an open submenu reads them again.
+  const parent = path.reduce<MenuAction | null>(
+    (level, action) =>
+      (level?.subactions ?? props.actions).find(
+        (candidate) => candidate.id !== undefined && candidate.id === action.id,
+      ) ?? action,
+    null,
+  );
   const levelActions = (parent?.subactions ?? props.actions).filter(
     (action) => !(action.attributes?.hidden ?? false),
   );

@@ -36,25 +36,28 @@ const projectGroupingModeAtom = Atom.make((get) => {
     : DEFAULT_MOBILE_PROJECT_GROUPING_SETTINGS.sidebarProjectGroupingMode;
 }).pipe(Atom.withLabel("mobile-project-grouping-mode"));
 
-// The thread list's per-checkout fallbacks for one environment filter, shared so chips match its rows.
-const projectIconFallbacksByKeyAtom = Atom.family((environmentId: EnvironmentId | null) =>
-  Atom.make((get) => {
-    return homeProjectIconFallbacksByKey(
-      buildHomeProjectScopes({
-        projects: get(environmentProjects.projectsAtom),
-        environmentId,
-        projectGroupingMode: get(projectGroupingModeAtom),
-      }),
-    );
-  }).pipe(Atom.withLabel(`mobile-project-icon-fallbacks:${environmentId ?? "all"}`)),
-);
+const NO_EXCLUDED_ENVIRONMENTS: ReadonlyArray<EnvironmentId> = [];
 
-const threadListEnvironmentFilterAtom = Atom.make((get) => {
+const excludedEnvironmentIdsAtom = Atom.make((get) => {
   const preferences = get(mobilePreferencesAtom);
   return AsyncResult.isSuccess(preferences)
-    ? (preferences.value.threadListFilters?.environmentId ?? null)
-    : null;
-}).pipe(Atom.withLabel("mobile-thread-list-environment-filter"));
+    ? (preferences.value.threadListFilters?.excludedEnvironmentIds ?? NO_EXCLUDED_ENVIRONMENTS)
+    : NO_EXCLUDED_ENVIRONMENTS;
+}).pipe(Atom.withLabel("mobile-thread-list-excluded-environments"));
+
+// The thread list's per-checkout fallbacks, with and without its environment filter, shared so
+// chips match its rows.
+const projectIconFallbacksByKeyAtom = Atom.family((filtered: boolean) =>
+  Atom.make((get) =>
+    homeProjectIconFallbacksByKey(
+      buildHomeProjectScopes({
+        projects: get(environmentProjects.projectsAtom),
+        excludedEnvironmentIds: new Set(filtered ? get(excludedEnvironmentIdsAtom) : []),
+        projectGroupingMode: get(projectGroupingModeAtom),
+      }),
+    ),
+  ).pipe(Atom.withLabel(`mobile-project-icon-fallbacks:${filtered ? "filtered" : "all"}`)),
+);
 
 const threadProjectChipIconAtom = Atom.family((ref: ScopedThreadRef) =>
   Atom.make((get) => {
@@ -78,10 +81,10 @@ const threadProjectChipIconAtom = Atom.family((ref: ScopedThreadRef) =>
         )
       : null;
     if (!project) return null;
-    const filter = get(threadListEnvironmentFilterAtom);
-    const fallbacks = get(
-      projectIconFallbacksByKeyAtom(filter === project.environmentId ? filter : null),
-    ).get(`${project.environmentId}:${project.id}`);
+    const listed = !get(excludedEnvironmentIdsAtom).includes(project.environmentId);
+    const fallbacks = get(projectIconFallbacksByKeyAtom(listed)).get(
+      `${project.environmentId}:${project.id}`,
+    );
     return resolveProjectChipIcon(
       project,
       get(serverEnvironment.configValueAtom(ref.environmentId))?.scratchWorkspaceRoot,
