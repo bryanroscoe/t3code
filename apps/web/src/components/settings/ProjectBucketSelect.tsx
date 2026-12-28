@@ -1,25 +1,14 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   listProjectBuckets,
-  planProjectBucket,
   projectBucketName,
   projectBucketScopeKey,
 } from "@t3tools/client-runtime/state/project-buckets";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { PROJECT_BUCKET_NAME_MAX_LENGTH } from "@t3tools/contracts/settings";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
-import { readEnvironment } from "../../state/environments";
-import { serverEnvironment } from "../../state/server";
-import { useEnvironmentsWithScope } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { setProjectBucket } from "../../state/projectBuckets";
 import { textDirection } from "../../textDirection";
 import { Button } from "../ui/button";
 import {
@@ -39,18 +28,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import { toastManager } from "../ui/toast";
 import { useSettingsScope } from "./SettingsScopeContext";
 
 const NO_BUCKET = "none";
 const NEW_BUCKET = "new";
-
-function readConnectedSettings(environmentId: EnvironmentId) {
-  const environment = readEnvironment(environmentId);
-  return environment?.connection.phase === "connected"
-    ? (environment.serverConfig?.settings ?? null)
-    : null;
-}
 
 /** Files a whole project under a bucket, whichever checkout the page shows. */
 export function ProjectBucketSelect({
@@ -61,15 +42,9 @@ export function ProjectBucketSelect({
   readonly size?: "sm" | "xs";
 }) {
   const gt = useGT();
-  const m = useMessages();
   const { groups } = useSettingsScope();
   const checkouts =
     groups.find((candidate) => candidate.projectKey === group.projectKey)?.memberProjects ?? [];
-  const canWrite = useEnvironmentsWithScope(checkouts, AuthSettingsWriteScope).size > 0;
-  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
-    label: "project bucket update",
-    reportFailure: false,
-  });
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
 
@@ -80,29 +55,6 @@ export function ProjectBucketSelect({
     group.bucket === undefined || inUse.some((bucket) => bucket.key === selectedKey)
       ? inUse
       : [...inUse, { key: selectedKey, name: group.bucket }];
-
-  const save = async (bucket: string | null) => {
-    const plan = planProjectBucket({
-      checkouts,
-      name: bucket,
-      readSettings: readConnectedSettings,
-    });
-    const results = await Promise.all(
-      plan.map(({ environmentId, patch }) => updateSettings({ environmentId, input: { patch } })),
-    );
-    const failure = results.find(
-      (result) => result._tag === "Failure" && !isAtomCommandInterrupted(result),
-    );
-    if (plan.length > 0 && failure?._tag !== "Failure") return;
-    const error = failure?._tag === "Failure" ? squashAtomCommandFailure(failure) : null;
-    toastManager.add({
-      type: "error",
-      title: gt`Bucket not saved`,
-      description:
-        (error === null ? null : thrownErrorMessage(error, m)) ??
-        gt`Check the connection and try again.`,
-    });
-  };
 
   const newName = projectBucketName(name);
   return (
@@ -116,14 +68,10 @@ export function ProjectBucketSelect({
             return;
           }
           if (value === null || value === selectedKey) return;
-          void save(buckets.find((bucket) => bucket.key === value)?.name ?? null);
+          setProjectBucket(checkouts, buckets.find((bucket) => bucket.key === value)?.name ?? null);
         }}
       >
-        <SelectTrigger
-          size={size}
-          disabled={!canWrite}
-          aria-label={gt`Bucket for ${{ project: group.displayName }}`}
-        >
+        <SelectTrigger size={size} aria-label={gt`Bucket for ${{ project: group.displayName }}`}>
           <SelectValue>
             {group.bucket === undefined ? (
               gt`No bucket`
@@ -156,7 +104,10 @@ export function ProjectBucketSelect({
               if (newName === null) return;
               setNaming(false);
               const key = projectBucketScopeKey(newName);
-              void save(buckets.find((bucket) => bucket.key === key)?.name ?? newName);
+              setProjectBucket(
+                checkouts,
+                buckets.find((bucket) => bucket.key === key)?.name ?? newName,
+              );
             }}
           >
             <DialogHeader>

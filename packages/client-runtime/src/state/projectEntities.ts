@@ -7,6 +7,7 @@ import type { ProjectBucketAssignment, ServerSettings } from "@t3tools/contracts
 import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentProject } from "./models.ts";
+import { newerProjectBucket, type SavedProjectBuckets } from "./projectBuckets.ts";
 import { scopeProject } from "./models.ts";
 import { isScratchProject } from "./projects.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
@@ -26,6 +27,8 @@ export function createEnvironmentProjectAtoms(input: {
       })
     | null
   >;
+  /** Buckets chosen on this device, which a project's computer may not hold yet. */
+  readonly savedBucketsAtom?: Atom.Atom<SavedProjectBuckets>;
 }) {
   const environmentProjectsAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make(
@@ -72,7 +75,10 @@ export function createEnvironmentProjectAtoms(input: {
           ? get(input.serverConfigValueAtom(ref.environmentId))
           : null;
       const scratch = source !== null && isScratchProject(source, config?.scratchWorkspaceRoot);
-      const bucket = config?.settings?.projectSettingsOverrides[ref.projectId]?.projectBucket;
+      const bucket = newerProjectBucket(
+        config?.settings?.projectSettingsOverrides[ref.projectId]?.projectBucket,
+        input.savedBucketsAtom ? get(input.savedBucketsAtom)[key] : undefined,
+      );
       if (
         source === previousSource &&
         scratch === previousIsScratch &&

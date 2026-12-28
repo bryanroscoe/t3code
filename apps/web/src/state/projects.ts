@@ -20,12 +20,14 @@ import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
+import { savedProjectBucketsAtom } from "./projectBuckets";
 import { serverEnvironment } from "./server";
 
 export const environmentProjects = createEnvironmentProjectAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: environmentSnapshotAtom,
   serverConfigValueAtom: serverEnvironment.configValueAtom,
+  savedBucketsAtom: savedProjectBucketsAtom,
 });
 
 // Share one lookup across sidebar rows, thread chips and headers without rebuilding it on thread updates.

@@ -1,11 +1,20 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   PROJECT_BUCKET_NAME_MAX_LENGTH,
-  type ProjectBucketAssignment,
+  ProjectBucketAssignment,
   type ServerSettings,
   type ServerSettingsPatch,
 } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
+import * as Schema from "effect/Schema";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+
+import type { SupervisorConnectionState } from "../connection/model.ts";
+import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
+import { parseProjectKey, projectKey } from "./entities.ts";
+import type { EnvironmentProject } from "./models.ts";
 
 // Like the scratch scope key, a NUL keeps these apart from every project key.
 const BUCKET_SCOPE_PREFIX = "\0bucket:";
@@ -24,22 +33,26 @@ export function projectBucketName(input: string): string | null {
   return input.trim().slice(0, PROJECT_BUCKET_NAME_MAX_LENGTH).trim() || null;
 }
 
-/** The bucket a project's checkouts share: the newest choice, so one made while a computer was off wins. */
+/** The later of two choices, so one made while a computer was off is kept. */
+export function newerProjectBucket(
+  left: ProjectBucketAssignment | undefined,
+  right: ProjectBucketAssignment | undefined,
+): ProjectBucketAssignment | undefined {
+  if (left === undefined || right === undefined) return left ?? right;
+  if (left.setAt !== right.setAt) return left.setAt > right.setAt ? left : right;
+  return (left.name ?? "") >= (right.name ?? "") ? left : right;
+}
+
+/** The bucket a project's checkouts share. */
 export function newestProjectBucket(
   projects: ReadonlyArray<{ readonly bucketAssignment?: ProjectBucketAssignment }>,
 ): string | undefined {
-  let newest: ProjectBucketAssignment | undefined;
-  for (const { bucketAssignment: bucket } of projects) {
-    if (
-      bucket !== undefined &&
-      (newest === undefined ||
-        bucket.setAt > newest.setAt ||
-        (bucket.setAt === newest.setAt && (bucket.name ?? "") > (newest.name ?? "")))
-    ) {
-      newest = bucket;
-    }
-  }
-  return newest?.name ?? undefined;
+  return (
+    projects.reduce<ProjectBucketAssignment | undefined>(
+      (newest, { bucketAssignment }) => newerProjectBucket(newest, bucketAssignment),
+      undefined,
+    )?.name ?? undefined
+  );
 }
 
 export interface ProjectBucket {
@@ -129,52 +142,90 @@ export function toggleProjectScopeKey(input: {
   ];
 }
 
-interface BucketedCheckout {
-  readonly environmentId: EnvironmentId;
-  readonly id: ProjectId;
-  readonly bucketAssignment?: ProjectBucketAssignment;
-}
-
 /**
- * Files a project under `name`, or under no bucket, with one settings patch per computer that
- * `readSettings` can reach. A computer that is off keeps its older choice, which loses to this one.
+ * The buckets chosen on this device, by project key. Each is also sent to the project's computer,
+ * where the other devices read it; one chosen while that computer is off goes out when it returns.
  */
-export function planProjectBucket(input: {
-  readonly checkouts: ReadonlyArray<BucketedCheckout>;
-  readonly name: string | null;
-  readonly readSettings: (
-    environmentId: EnvironmentId,
-  ) => Pick<ServerSettings, "projectSettingsOverrides"> | null;
-}): Array<{ readonly environmentId: EnvironmentId; readonly patch: ServerSettingsPatch }> {
+export const SavedProjectBuckets = Schema.Record(Schema.String, ProjectBucketAssignment);
+export type SavedProjectBuckets = typeof SavedProjectBuckets.Type;
+
+/** Files every checkout of a project under `name`, or under no bucket. */
+export function saveProjectBucket(
+  saved: SavedProjectBuckets,
+  checkouts: ReadonlyArray<Pick<EnvironmentProject, "environmentId" | "id" | "bucketAssignment">>,
+  name: string | null,
+): SavedProjectBuckets {
   // A clock that runs behind must still beat the choice this one replaces.
-  const setAtMillis = input.checkouts.reduce(
+  const setAtMillis = checkouts.reduce(
     (latest, { bucketAssignment }) =>
       Math.max(latest, (Date.parse(bucketAssignment?.setAt ?? "") || 0) + 1),
     DateTime.toEpochMillis(DateTime.nowUnsafe()),
   );
-  const setAt = DateTime.formatIso(DateTime.makeUnsafe(setAtMillis));
-  return [...new Set(input.checkouts.map((checkout) => checkout.environmentId))].flatMap(
-    (environmentId) => {
-      const settings = input.readSettings(environmentId);
-      if (settings === null) return [];
-      return [
-        {
-          environmentId,
-          patch: {
-            projectSettingsOverrides: Object.fromEntries(
-              input.checkouts
-                .filter((checkout) => checkout.environmentId === environmentId)
-                .map(({ id }) => [
-                  id,
-                  {
-                    ...settings.projectSettingsOverrides[id],
-                    projectBucket: { name: input.name, setAt },
-                  },
-                ]),
-            ),
-          },
-        },
-      ];
+  const assignment = { name, setAt: DateTime.formatIso(DateTime.makeUnsafe(setAtMillis)) };
+  return {
+    ...saved,
+    ...Object.fromEntries(
+      checkouts.map(({ environmentId, id }) => [
+        projectKey({ environmentId, projectId: id }),
+        assignment,
+      ]),
+    ),
+  };
+}
+
+/** What a computer has not been told yet: the choices saved here that are newer than its own. */
+export function planProjectBucketSync(
+  environmentId: EnvironmentId,
+  saved: SavedProjectBuckets,
+  { projectSettingsOverrides }: Pick<ServerSettings, "projectSettingsOverrides">,
+): ServerSettingsPatch | null {
+  const entries = Object.entries(saved).flatMap(([key, assignment]) => {
+    const ref = parseProjectKey(key);
+    if (ref.environmentId !== environmentId) return [];
+    const stored = projectSettingsOverrides[ref.projectId];
+    return newerProjectBucket(stored?.projectBucket, assignment) === assignment
+      ? [[ref.projectId, { ...stored, projectBucket: assignment }] as const]
+      : [];
+  });
+  return entries.length === 0 ? null : { projectSettingsOverrides: Object.fromEntries(entries) };
+}
+
+/** Sends the saved buckets to each connected computer. Returns the function that stops it. */
+export function startProjectBucketSync(input: {
+  readonly registry: AtomRegistry.AtomRegistry;
+  readonly savedBucketsAtom: Atom.Atom<SavedProjectBuckets>;
+  readonly catalogValueAtom: Atom.Atom<EnvironmentCatalogState>;
+  readonly connectionStateAtom: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<AsyncResult.AsyncResult<SupervisorConnectionState, unknown>>;
+  readonly settingsValueAtom: (environmentId: EnvironmentId) => Atom.Atom<ServerSettings | null>;
+  readonly send: (environmentId: EnvironmentId, patch: ServerSettingsPatch) => void;
+}): () => void {
+  const pendingAtom = Atom.make((get) => {
+    const saved = get(input.savedBucketsAtom);
+    return [...enabledEnvironmentIds(get(input.catalogValueAtom))].flatMap((environmentId) => {
+      const connection = AsyncResult.getOrElse(
+        get(input.connectionStateAtom(environmentId)),
+        () => null,
+      );
+      const settings = get(input.settingsValueAtom(environmentId));
+      if (connection?.phase !== "connected" || settings === null) return [];
+      const patch = planProjectBucketSync(environmentId, saved, settings);
+      return patch === null ? [] : [{ environmentId, generation: connection.generation, patch }];
+    });
+  }).pipe(Atom.withLabel("environment-data:project-buckets:pending"));
+  // A server from before buckets drops them, so one connection is told each choice only once.
+  const sent = new Map<EnvironmentId, string>();
+  return input.registry.subscribe(
+    pendingAtom,
+    (pending) => {
+      for (const { environmentId, generation, patch } of pending) {
+        const attempt = JSON.stringify([generation, patch]);
+        if (sent.get(environmentId) === attempt) continue;
+        sent.set(environmentId, attempt);
+        input.send(environmentId, patch);
+      }
     },
+    { immediate: true },
   );
 }
