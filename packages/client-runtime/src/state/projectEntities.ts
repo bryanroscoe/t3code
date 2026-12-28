@@ -4,10 +4,11 @@ import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestration
 import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import type { ProjectBucketAssignment, ServerSettings } from "@t3tools/contracts/settings";
+import { newerProjectBucket } from "@t3tools/shared/serverSettings";
 import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentProject } from "./models.ts";
-import { newerProjectBucket, type SavedProjectBuckets } from "./projectBuckets.ts";
+import type { SavedProjectBuckets } from "./projectBuckets.ts";
 import { scopeProject } from "./models.ts";
 import { isScratchProject } from "./projects.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";

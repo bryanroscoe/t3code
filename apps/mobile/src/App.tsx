@@ -58,6 +58,7 @@ import { RootStack, rootPathnameFromState, workspaceLocationFromState } from "./
 import { I18nProvider } from "./i18n/I18nProvider";
 import { appAtomRegistry } from "./state/atom-registry";
 import { installProjectBucketSync } from "./state/projectBuckets";
+import { environmentProjects } from "./state/projects";
 import {
   moveComposerDraftContent,
   subscribeComposerDraftModelReconciliation,
@@ -288,7 +289,7 @@ const appServiceDisposers = [
   }),
   installAppearanceRuntime(),
   installAgentThreadRowLayout(),
-  installProjectBucketSync(),
+  installProjectBucketSync(environmentProjects.projectsAtom),
   installSubscriptionUsageRefresh(),
   installPermissionUpdateNotice(),
   installThreadOutboxDelivery(),

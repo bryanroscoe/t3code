@@ -1378,8 +1378,9 @@ function ChatsContent() {
     [retryOlderSettled, olderSettledFailed],
   );
 
-  const selectedEnvironmentLabel =
-    onlyEnvironmentId === null ? null : (labelByEnvironmentId.get(onlyEnvironmentId) ?? null);
+  const shownEnvironments = filterEnvironments.filter(
+    (environment) => !excludedEnvironmentIds.has(environment.environmentId),
+  );
   const listEmpty =
     searchQuery !== "" && threadSearch.isPending
       ? {
@@ -1403,12 +1404,14 @@ function ChatsContent() {
                 title: m(msg`No threads in ${{ name: projectFilter.title }}`),
                 detail: m(msg("Choose another project or create a new task.")),
               }
-            : onlyEnvironmentId !== null
+            : excludedEnvironmentIds.size > 0
               ? {
                   title:
-                    selectedEnvironmentLabel === null
-                      ? m(msg("No threads in this environment"))
-                      : m(msg`No threads in ${{ name: selectedEnvironmentLabel }}`),
+                    shownEnvironments.length === 0
+                      ? m(msg("No environments"))
+                      : m(
+                          msg`No threads in ${{ name: shownEnvironments.map((environment) => environment.label).join(", ") }}`,
+                        ),
                   detail: m(msg("Choose another environment or create a new task.")),
                 }
               : {

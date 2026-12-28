@@ -827,7 +827,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                   : gt`No matching threads`
               : projectFilter !== null
                 ? gt`No threads in ${{ project: projectFilter.title }}`
-                : gt`No threads yet`}
+                : resolvedFilter.active
+                  ? gt`No matching threads`
+                  : gt`No threads yet`}
       </Text>
       {showAddEnvironment ? (
         <View className={Platform.OS === "android" ? "self-center" : "px-2"}>

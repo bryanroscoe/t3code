@@ -58,6 +58,8 @@ export interface ResolvedHomeThreadFilter {
   /** Every project on the computers shown. */
   readonly projectScopes: ReadonlyArray<HomeProjectScope>;
   readonly projectFilter: HomeProjectFilter | null;
+  /** Picks that only a hidden computer has. They count again once it is shown. */
+  readonly hiddenProjectKeys: ReadonlyArray<string>;
 }
 
 /** The filter over the computers and projects there are now; a removed one no longer counts. */
@@ -75,14 +77,18 @@ export function resolveHomeThreadFilter(
     environmentIds.filter((id) => filter.excludedEnvironmentIds.includes(id)),
   );
   const shown = environmentIds.filter((id) => !excludedEnvironmentIds.has(id));
-  const projectScopes = buildHomeProjectScopes(
-    { projects, excludedEnvironmentIds, projectGroupingMode },
-    resolve,
-  );
-  const projectFilter = resolveHomeProjectFilter(projectScopes, projects, {
-    projectKeys: filter.projectKeys,
-    projectGroupingMode,
-  });
+  const scopesWithout = (excluded: ReadonlySet<EnvironmentId>) =>
+    buildHomeProjectScopes(
+      { projects, excludedEnvironmentIds: excluded, projectGroupingMode },
+      resolve,
+    );
+  const picks = { projectKeys: filter.projectKeys, projectGroupingMode };
+  const projectScopes = scopesWithout(excludedEnvironmentIds);
+  const projectFilter = resolveHomeProjectFilter(projectScopes, projects, picks);
+  const everyPick =
+    excludedEnvironmentIds.size > 0 && filter.projectKeys.length > 0
+      ? resolveHomeProjectFilter(scopesWithout(new Set()), projects, picks)
+      : projectFilter;
   return {
     key: JSON.stringify([
       [...excludedEnvironmentIds].sort(),
@@ -93,6 +99,7 @@ export function resolveHomeThreadFilter(
     onlyEnvironmentId: excludedEnvironmentIds.size > 0 && shown.length === 1 ? shown[0]! : null,
     projectScopes,
     projectFilter,
+    hiddenProjectKeys: (everyPick?.keys ?? []).filter((key) => !projectFilter?.keys.includes(key)),
   };
 }
 
@@ -153,7 +160,10 @@ export function buildHomeFilterMenus(
   const selectedProjects = new Set(projectFilter?.scopes.map((scope) => scope.key));
   const toggled = (key: string): HomeThreadFilter => ({
     ...filter,
-    projectKeys: toggleProjectScopeKey({ groups: scopes, keys, key }),
+    projectKeys: [
+      ...input.resolved.hiddenProjectKeys,
+      ...toggleProjectScopeKey({ groups: scopes, keys, key }),
+    ],
   });
   const environment: HomeFilterMenu = {
     label:

@@ -932,10 +932,9 @@ export function HomeScreen(props: HomeScreenProps) {
   useLayoutEffect(() => {
     return holdsLaunchSplash ? holdLaunchSplashForHomeRows() : undefined;
   }, [holdsLaunchSplash]);
-  const selectedEnvironmentLabel =
-    props.filter.onlyEnvironmentId === null
-      ? null
-      : (environmentLabelsById.get(props.filter.onlyEnvironmentId) ?? "this environment");
+  const shownEnvironments = props.environments.filter(
+    (environment) => !excludedEnvironmentIds.has(environment.environmentId),
+  );
   const discovering = useAtomValue(
     relayEnvironmentDiscovery.stateValueAtom,
     (state) => !props.catalogState.hasConnections && state.refreshing,
@@ -1070,9 +1069,13 @@ export function HomeScreen(props: HomeScreenProps) {
         detail={gt`Choose another project or create a new task.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
-    ) : selectedEnvironmentLabel ? (
+    ) : excludedEnvironmentIds.size > 0 ? (
       <EmptyState
-        title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
+        title={
+          shownEnvironments.length === 0
+            ? gt`No environments`
+            : gt`No threads in ${{ name: shownEnvironments.map((environment) => environment.label).join(", ") }}`
+        }
         detail={gt`Choose another environment or create a new task.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />

@@ -458,6 +458,29 @@ describe("serverSettings helpers", () => {
     ).toBeUndefined();
   });
 
+  it("keeps a project's newest bucket and its other overrides, whichever computer writes last", () => {
+    const projectId = ProjectId.make("project-a");
+    const older = { name: "Work", setAt: "2026-01-01T00:00:00.000Z" };
+    const newer = { name: "Side", setAt: "2026-01-02T00:00:00.000Z" };
+    const current: ServerSettings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      projectSettingsOverrides: { [projectId]: { defaultAutoPull: true, projectBucket: newer } },
+    };
+    // A computer that was away sends what it chose before the newer bucket.
+    const late = applyServerSettingsPatch(current, { setProjectBuckets: { [projectId]: older } });
+    expect(late.projectSettingsOverrides).toEqual(current.projectSettingsOverrides);
+    // Another override is saved from a copy that has the older bucket, or none.
+    for (const stale of [{ projectBucket: older }, {}]) {
+      const saved = applyServerSettingsPatch(current, {
+        projectSettingsOverrides: { [projectId]: { defaultAutoPull: false, ...stale } },
+      });
+      expect(saved.projectSettingsOverrides[projectId]).toEqual({
+        defaultAutoPull: false,
+        projectBucket: newer,
+      });
+    }
+  });
+
   it("upserts and removes secretProviders per entry so concurrent edits cannot clobber", () => {
     const personal = SecretProviderId.make("personal");
     const work = SecretProviderId.make("work");

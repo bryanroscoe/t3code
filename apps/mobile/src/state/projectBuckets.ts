@@ -33,11 +33,12 @@ export function setProjectBucket(
   });
 }
 
-export function installProjectBucketSync(): () => void {
+export function installProjectBucketSync(
+  projectsAtom: Atom.Atom<ReadonlyArray<EnvironmentProject>>,
+): () => void {
   return startProjectBucketSync({
     registry: appAtomRegistry,
-    savedBucketsAtom: savedProjectBucketsAtom,
-    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    projectsAtom,
     connectionStateAtom: environmentCatalog.stateAtom,
     settingsValueAtom: serverEnvironment.settingsValueAtom,
     send: (environmentId, patch) =>

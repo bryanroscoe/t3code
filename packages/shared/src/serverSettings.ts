@@ -20,6 +20,7 @@ import {
 import {
   type ModelPreferences,
   type IdleCompactionMode,
+  type ProjectBucketAssignment,
   type ProjectScopedServerSettingKey,
   type ServerSettingsPatch,
   codexMcpToolApprovalKey,
@@ -281,6 +282,16 @@ function pickOverrideKeys(entry: ProjectSettingsOverrides | undefined, known: bo
   );
 }
 
+/** The later of two choices, so one made while a computer was off is kept. */
+export function newerProjectBucket(
+  left: ProjectBucketAssignment | undefined,
+  right: ProjectBucketAssignment | undefined,
+): ProjectBucketAssignment | undefined {
+  if (left === undefined || right === undefined) return left ?? right;
+  if (left.setAt !== right.setAt) return left.setAt > right.setAt ? left : right;
+  return (left.name ?? "") >= (right.name ?? "") ? left : right;
+}
+
 // Older clients omit providerInstances during whole-entry replacement; preserve it to avoid wiping overrides.
 function mergeProjectSettingsOverridesPatch(
   current: Readonly<Record<string, ProjectSettingsOverrides>>,
@@ -293,10 +304,13 @@ function mergeProjectSettingsOverridesPatch(
       continue;
     }
     const storedProviderInstances = current[projectId]?.providerInstances;
+    const { projectBucket: _staleBucket, ...replacement } = pickOverrideKeys(entry, true);
+    const projectBucket = current[projectId]?.projectBucket;
     next.set(projectId, {
       // Preserve downgraded storage, but reject new unknown writes so clients can detect unsupported settings.
       ...pickOverrideKeys(current[projectId], false),
-      ...pickOverrideKeys(entry, true),
+      ...replacement,
+      ...(projectBucket === undefined ? {} : { projectBucket }),
       ...(Object.hasOwn(entry, "providerInstances") || storedProviderInstances === undefined
         ? {}
         : { providerInstances: storedProviderInstances }),
@@ -424,6 +438,23 @@ export function setProjectMcpServer(
   };
 }
 
+function setProjectBuckets(
+  settings: ServerSettings,
+  buckets: NonNullable<ServerSettingsPatch["setProjectBuckets"]>,
+): ServerSettings {
+  const overrides: Record<string, ProjectSettingsOverrides> = {
+    ...settings.projectSettingsOverrides,
+  };
+  for (const [projectId, bucket] of Object.entries(buckets)) {
+    const entry = overrides[projectId];
+    overrides[projectId] = {
+      ...entry,
+      projectBucket: newerProjectBucket(entry?.projectBucket, bucket)!,
+    };
+  }
+  return { ...settings, projectSettingsOverrides: overrides };
+}
+
 function setMembership(names: readonly string[], name: string, include: boolean) {
   if (names.includes(name) === include) return names;
   return include ? [...names, name] : names.filter((entry) => entry !== name);
@@ -456,6 +487,7 @@ export function applyServerSettingsPatch(
     mcpServers: mcpServersPatch,
     removeProjectMcpServer,
     setProjectMcpServer: projectMcpServer,
+    setProjectBuckets: projectBuckets,
     rememberCodexMcpToolApproval,
     revokeCodexMcpToolApprovals,
     setAgentMcpServerOff,
@@ -756,7 +788,7 @@ export function applyServerSettingsPatch(
   const resolvedBackgroundActivity = resolveBackgroundActivitySettings(
     normalizedBackgroundActivity,
   );
-  const updated = {
+  const merged = {
     ...withIdleCompaction(nextWithReplacementsBase, patchedIdleCompaction(current, patch)),
     codexMcpToolApprovals,
     ...deriveLegacyProjectOverrides(nextWithReplacementsBase),
@@ -765,6 +797,7 @@ export function applyServerSettingsPatch(
     providerHealthRefreshInterval: resolvedBackgroundActivity.providerHealthRefreshInterval,
     backgroundActivityProfile: resolvedBackgroundActivity.profile,
   };
+  const updated = projectBuckets === undefined ? merged : setProjectBuckets(merged, projectBuckets);
   const projectServer =
     projectMcpServer ?? (removeProjectMcpServer && { ...removeProjectMcpServer, server: null });
   const nextWithReplacements = projectServer

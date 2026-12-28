@@ -69,6 +69,11 @@ it("narrows by several projects, a bucket and the computers shown at once", () =
   expect(laptopOnly.resolved.onlyEnvironmentId).toBe(laptop);
   expect(laptopOnly.listed).toEqual(["app"]);
   expect(laptopOnly.pick("Desktop").listed).toEqual(["app", "site"]);
+
+  // A pick on a hidden computer outlives the picks made while it is hidden.
+  const site = work.pick("app").pick("Desktop");
+  expect(site.resolved.projectFilter).toBeNull();
+  expect(site.pick("notes").pick("Desktop").listed).toEqual(["notes", "site"]);
 });
 
 it("keeps the project an earlier version saved", () => {

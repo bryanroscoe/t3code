@@ -3,85 +3,37 @@ import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import type { SupervisorConnectionState } from "../connection/model.ts";
+import type { EnvironmentProject } from "./models.ts";
 import {
   chooseProjectBucket,
-  planProjectBucketSync,
   projectBucketScopeKey,
-  type SavedProjectBuckets,
   startProjectBucketSync,
   toggleProjectScopeKey,
 } from "./projectBuckets.ts";
-import type { EnvironmentCatalogState } from "./connections.ts";
-import { projectKey } from "./entities.ts";
 
 const laptop = EnvironmentId.make("laptop");
 const app = ProjectId.make("app");
-const site = ProjectId.make("site");
-const laptopApp = projectKey({ environmentId: laptop, projectId: app });
-const laptopSite = projectKey({ environmentId: laptop, projectId: site });
-const desktopApp = projectKey({ environmentId: EnvironmentId.make("desktop"), projectId: app });
-
-const settingsWith = (
-  buckets: Record<string, { readonly name: string | null; readonly setAt: string }>,
-): ServerSettings => ({
-  ...DEFAULT_SERVER_SETTINGS,
-  projectSettingsOverrides: Object.fromEntries(
-    Object.entries(buckets).map(([id, projectBucket]) => [
-      ProjectId.make(id),
-      { workingShelfEnabled: true, projectBucket },
-    ]),
-  ),
-});
-
-describe("planProjectBucketSync", () => {
-  it("merges choices made apart project by project, the later one winning", () => {
-    const saved: SavedProjectBuckets = {
-      [laptopApp]: { name: "Work", setAt: "2026-01-02T00:00:00.000Z" },
-      [laptopSite]: { name: "Work", setAt: "2026-01-02T00:00:00.000Z" },
-      [desktopApp]: { name: "Side", setAt: "2026-01-09T00:00:00.000Z" },
-    };
-    const patch = planProjectBucketSync(
-      laptop,
-      saved,
-      settingsWith({
-        app: { name: "Side", setAt: "2026-01-03T00:00:00.000Z" },
-        site: { name: null, setAt: "2026-01-01T00:00:00.000Z" },
-      }),
-    );
-    expect(patch).toEqual({
-      projectSettingsOverrides: {
-        // The project's other settings stay: the server replaces a project's whole entry.
-        [site]: { workingShelfEnabled: true, projectBucket: saved[laptopSite] },
-      },
-    });
-  });
-});
+const work = { name: "Work", setAt: "2026-01-02T00:00:00.000Z" };
 
 it("beats the choice it replaces when this device's clock runs behind", () => {
-  const later = "2999-01-01T00:00:00.000Z";
-  const choice = chooseProjectBucket(
-    [{ environmentId: laptop, id: app, bucketAssignment: { name: "Side", setAt: later } }],
-    "Work",
-  );
-  expect(
-    planProjectBucketSync(laptop, choice, settingsWith({ app: { name: "Side", setAt: later } })),
-  ).toEqual({
-    projectSettingsOverrides: {
-      [app]: { workingShelfEnabled: true, projectBucket: choice[laptopApp] },
-    },
-  });
+  const side = { name: "Side", setAt: "2999-01-01T00:00:00.000Z" };
+  const checkouts = [{ environmentId: laptop, id: app, bucketAssignment: side }];
+  const [choice] = Object.values(chooseProjectBucket(checkouts, "Work"));
+  expect(choice!.setAt > side.setAt).toBe(true);
+  // Picking the bucket it is in is no change, so it cannot beat one made elsewhere.
+  expect(chooseProjectBucket(checkouts, "Side")).toEqual({});
 });
 
-it("delivers a saved choice when its computer returns, once per connection if it is dropped", () => {
+it("delivers a bucket when its computer returns, once per connection if it is dropped", () => {
   const registry = AtomRegistry.make();
   using _registry = { [Symbol.dispose]: () => registry.dispose() };
   const connectionAtom = Atom.make<AsyncResult.AsyncResult<SupervisorConnectionState, unknown>>(
     AsyncResult.initial(),
   );
-  const settingsAtom = Atom.make<ServerSettings | null>(settingsWith({}));
+  const settingsAtom = Atom.make<ServerSettings | null>(DEFAULT_SERVER_SETTINGS);
   const connect = (generation: number) =>
     registry.set(
       connectionAtom,
@@ -90,13 +42,9 @@ it("delivers a saved choice when its computer returns, once per connection if it
   const send = vi.fn();
   const stop = startProjectBucketSync({
     registry,
-    savedBucketsAtom: Atom.make<SavedProjectBuckets>({
-      [laptopApp]: { name: "Work", setAt: "2026-01-02T00:00:00.000Z" },
-    }),
-    catalogValueAtom: Atom.make({
-      isReady: true,
-      entries: new Map([[laptop, { enabled: true }]]),
-    } as unknown as EnvironmentCatalogState),
+    projectsAtom: Atom.make([
+      { environmentId: laptop, id: app, bucketAssignment: work } as EnvironmentProject,
+    ]),
     connectionStateAtom: () => connectionAtom,
     settingsValueAtom: () => settingsAtom,
     send,
@@ -105,31 +53,36 @@ it("delivers a saved choice when its computer returns, once per connection if it
   expect(send).not.toHaveBeenCalled();
 
   connect(1);
-  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls).toEqual([[laptop, { setProjectBuckets: { [app]: work } }]]);
   // A server from before buckets answers with settings that still lack it.
-  registry.set(settingsAtom, settingsWith({}));
+  registry.set(settingsAtom, { ...DEFAULT_SERVER_SETTINGS });
   expect(send).toHaveBeenCalledTimes(1);
   connect(2);
   expect(send).toHaveBeenCalledTimes(2);
 
-  registry.set(
-    settingsAtom,
-    settingsWith({ app: { name: "Work", setAt: "2026-01-02T00:00:00.000Z" } }),
-  );
+  registry.set(settingsAtom, {
+    ...DEFAULT_SERVER_SETTINGS,
+    projectSettingsOverrides: { [app]: { projectBucket: work } },
+  });
   connect(3);
   expect(send).toHaveBeenCalledTimes(2);
 });
 
 it("keeps the rest of a selected bucket when one of its projects is taken out", () => {
-  const work = projectBucketScopeKey("Work");
+  const bucket = projectBucketScopeKey("Work");
   const groups = ["app", "site", "docs"].map((key) => ({ key, bucket: "work", archived: false }));
-  expect(toggleProjectScopeKey({ groups, keys: ["other", work], key: "app" })).toEqual([
+  expect(toggleProjectScopeKey({ groups, keys: ["other", bucket], key: "app" })).toEqual([
     "other",
     "site",
     "docs",
   ]);
-  expect(toggleProjectScopeKey({ groups, keys: ["other", "app"], key: work })).toEqual([
+  // Picked on its own first, then filed in the bucket: one tap still takes it out.
+  expect(toggleProjectScopeKey({ groups, keys: ["app", bucket], key: "app" })).toEqual([
+    "site",
+    "docs",
+  ]);
+  expect(toggleProjectScopeKey({ groups, keys: ["other", "app"], key: bucket })).toEqual([
     "other",
-    work,
+    bucket,
   ]);
 });

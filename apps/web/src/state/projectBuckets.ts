@@ -43,11 +43,12 @@ export function setProjectBucket(
   );
 }
 
-export function startProjectBuckets(): () => void {
+export function startProjectBuckets(
+  projectsAtom: Atom.Atom<ReadonlyArray<EnvironmentProject>>,
+): () => void {
   return startProjectBucketSync({
     registry: appAtomRegistry,
-    savedBucketsAtom: savedProjectBucketsAtom,
-    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    projectsAtom,
     connectionStateAtom: environmentCatalog.stateAtom,
     settingsValueAtom: serverEnvironment.settingsValueAtom,
     send: (environmentId, patch) =>

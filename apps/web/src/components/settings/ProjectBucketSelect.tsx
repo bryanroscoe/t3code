@@ -61,7 +61,7 @@ export function ProjectBucketSelect({
             setNaming(true);
             return;
           }
-          if (value === null || value === selectedKey) return;
+          if (value === null) return;
           setProjectBucket(checkouts, buckets.find((bucket) => bucket.key === value)?.name ?? null);
         }}
       >

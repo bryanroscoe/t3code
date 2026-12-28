@@ -1402,7 +1402,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
   // Sparse: merged per name over the environment's value, not a replacement.
   mcpServers: ForwardCompatibleOptional(McpServerProjectOverrides),
   disabledSkills: ForwardCompatibleOptional(DisabledSkillsProjectOverride),
-  // Organizes projects in clients. Stored here because servers keep keys they do not know.
+  // Written by `setProjectBuckets` alone; a replaced entry keeps the stored one.
   projectBucket: ForwardCompatibleOptional(ProjectBucketAssignment),
 } satisfies Record<ProjectScopedServerSettingKey | "providerInstances" | "projectBucket", unknown>);
 export type ProjectSettingsOverrides = typeof ProjectSettingsOverrides.Type;
@@ -2580,6 +2580,8 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Struct({ projectId: ProjectId, name: McpServerName, server: McpServerProjectOverride }),
   ),
   disabledSkills: Schema.optionalKey(DisabledSkills),
+  /** Files projects in buckets, keeping the rest of their overrides. Each keeps its newest choice. */
+  setProjectBuckets: Schema.optionalKey(Schema.Record(ProjectId, ProjectBucketAssignment)),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 

@@ -5,6 +5,7 @@ import {
   type ServerSettings,
   type ServerSettingsPatch,
 } from "@t3tools/contracts/settings";
+import { newerProjectBucket } from "@t3tools/shared/serverSettings";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -12,8 +13,7 @@ import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { SupervisorConnectionState } from "../connection/model.ts";
-import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
-import { parseProjectKey, projectKey } from "./entities.ts";
+import { projectKey } from "./entities.ts";
 import type { EnvironmentProject } from "./models.ts";
 
 // Like the scratch scope key, a NUL keeps these apart from every project key.
@@ -26,16 +26,6 @@ export function projectBucketScopeKey(name: string): string {
 
 export function isProjectBucketScopeKey(key: string): boolean {
   return key.startsWith(BUCKET_SCOPE_PREFIX);
-}
-
-/** The later of two choices, so one made while a computer was off is kept. */
-export function newerProjectBucket(
-  left: ProjectBucketAssignment | undefined,
-  right: ProjectBucketAssignment | undefined,
-): ProjectBucketAssignment | undefined {
-  if (left === undefined || right === undefined) return left ?? right;
-  if (left.setAt !== right.setAt) return left.setAt > right.setAt ? left : right;
-  return (left.name ?? "") >= (right.name ?? "") ? left : right;
 }
 
 /** The bucket a project's checkouts share. */
@@ -138,25 +128,27 @@ export function toggleProjectScopeKey(input: {
   readonly key: string;
 }): string[] {
   const { groups, keys, key } = input;
-  if (keys.includes(key)) return keys.filter((candidate) => candidate !== key);
+  const others = keys.filter((candidate) => candidate !== key);
   const inBucket = (bucketKey: string) =>
-    groups.filter(
-      (group) =>
-        !group.archived &&
-        group.bucket !== undefined &&
-        projectBucketScopeKey(group.bucket) === bucketKey,
+    groups.flatMap((group) =>
+      !group.archived &&
+      group.bucket !== undefined &&
+      projectBucketScopeKey(group.bucket) === bucketKey
+        ? [group.key]
+        : [],
     );
   if (isProjectBucketScopeKey(key)) {
-    const covered = new Set(inBucket(key).map((group) => group.key));
-    return [...keys.filter((candidate) => !covered.has(candidate)), key];
+    if (keys.includes(key)) return others;
+    const covered = new Set(inBucket(key));
+    return [...others.filter((candidate) => !covered.has(candidate)), key];
   }
   const bucket = groups.find((group) => group.key === key)?.bucket;
   const bucketKey = bucket === undefined ? undefined : projectBucketScopeKey(bucket);
-  if (bucketKey === undefined || !keys.includes(bucketKey)) return [...keys, key];
-  return [
-    ...keys.filter((candidate) => candidate !== bucketKey),
-    ...inBucket(bucketKey).flatMap((group) => (group.key === key ? [] : [group.key])),
-  ];
+  if (bucketKey !== undefined && keys.includes(bucketKey)) {
+    const rest = [...others.filter((candidate) => candidate !== bucketKey), ...inBucket(bucketKey)];
+    return [...new Set(rest)].filter((candidate) => candidate !== key);
+  }
+  return keys.includes(key) ? others : [...keys, key];
 }
 
 /**
@@ -166,11 +158,12 @@ export function toggleProjectScopeKey(input: {
 export const SavedProjectBuckets = Schema.Record(Schema.String, ProjectBucketAssignment);
 export type SavedProjectBuckets = typeof SavedProjectBuckets.Type;
 
-/** The choice that files every checkout of a project under `name`, or under no bucket. */
+/** The choice that files every checkout of a project under `name`, or under no bucket. Empty when it already is. */
 export function chooseProjectBucket(
   checkouts: ReadonlyArray<Pick<EnvironmentProject, "environmentId" | "id" | "bucketAssignment">>,
   name: string | null,
 ): SavedProjectBuckets {
+  if (newestProjectBucket(checkouts) === (name ?? undefined)) return {};
   // A clock that runs behind must still beat the choice this one replaces.
   const setAtMillis = checkouts.reduce(
     (latest, { bucketAssignment }) =>
@@ -186,28 +179,11 @@ export function chooseProjectBucket(
   );
 }
 
-/** What a computer has not been told yet: the choices saved here that are newer than its own. */
-export function planProjectBucketSync(
-  environmentId: EnvironmentId,
-  saved: SavedProjectBuckets,
-  { projectSettingsOverrides }: Pick<ServerSettings, "projectSettingsOverrides">,
-): ServerSettingsPatch | null {
-  const entries = Object.entries(saved).flatMap(([key, assignment]) => {
-    const ref = parseProjectKey(key);
-    if (ref.environmentId !== environmentId) return [];
-    const stored = projectSettingsOverrides[ref.projectId];
-    return newerProjectBucket(stored?.projectBucket, assignment) === assignment
-      ? [[ref.projectId, { ...stored, projectBucket: assignment }] as const]
-      : [];
-  });
-  return entries.length === 0 ? null : { projectSettingsOverrides: Object.fromEntries(entries) };
-}
-
-/** Sends the saved buckets to each connected computer. Returns the function that stops it. */
+/** Sends each project's bucket to its computer, when that holds an older one or none. Returns the function that stops it. */
 export function startProjectBucketSync(input: {
   readonly registry: AtomRegistry.AtomRegistry;
-  readonly savedBucketsAtom: Atom.Atom<SavedProjectBuckets>;
-  readonly catalogValueAtom: Atom.Atom<EnvironmentCatalogState>;
+  /** The projects there are, with the newer of the bucket saved here and their computer's. */
+  readonly projectsAtom: Atom.Atom<ReadonlyArray<EnvironmentProject>>;
   readonly connectionStateAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<AsyncResult.AsyncResult<SupervisorConnectionState, unknown>>;
@@ -215,16 +191,23 @@ export function startProjectBucketSync(input: {
   readonly send: (environmentId: EnvironmentId, patch: ServerSettingsPatch) => void;
 }): () => void {
   const pendingAtom = Atom.make((get) => {
-    const saved = get(input.savedBucketsAtom);
-    return [...enabledEnvironmentIds(get(input.catalogValueAtom))].flatMap((environmentId) => {
+    const pending = new Map<EnvironmentId, Record<string, ProjectBucketAssignment>>();
+    for (const { environmentId, id, bucketAssignment } of get(input.projectsAtom)) {
+      if (bucketAssignment === undefined) continue;
+      const settings = get(input.settingsValueAtom(environmentId));
+      if (settings === null) continue;
+      const stored = settings.projectSettingsOverrides[id]?.projectBucket;
+      if (newerProjectBucket(stored, bucketAssignment) === stored) continue;
+      pending.set(environmentId, { ...pending.get(environmentId), [id]: bucketAssignment });
+    }
+    return [...pending].flatMap(([environmentId, setProjectBuckets]) => {
       const connection = AsyncResult.getOrElse(
         get(input.connectionStateAtom(environmentId)),
         () => null,
       );
-      const settings = get(input.settingsValueAtom(environmentId));
-      if (connection?.phase !== "connected" || settings === null) return [];
-      const patch = planProjectBucketSync(environmentId, saved, settings);
-      return patch === null ? [] : [{ environmentId, generation: connection.generation, patch }];
+      return connection?.phase === "connected"
+        ? [{ environmentId, generation: connection.generation, patch: { setProjectBuckets } }]
+        : [];
     });
   }).pipe(Atom.withLabel("environment-data:project-buckets:pending"));
   // A server from before buckets drops them, so one connection is told each choice only once.
